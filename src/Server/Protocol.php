@@ -297,7 +297,7 @@ class Protocol
             }
 
             if (!$serves) {
-                $this->refuseOtherPrincipal($transport, $session);
+                $this->refuseOtherPrincipal($transport, $session, self::findRequestId($message));
 
                 return;
             }
@@ -1263,7 +1263,7 @@ class Protocol
         }
 
         if (!$exists) {
-            $error = Error::forInvalidRequest(self::SESSION_NOT_FOUND_MESSAGE);
+            $error = Error::forInvalidRequest(self::SESSION_NOT_FOUND_MESSAGE, self::findRequestId($message));
             $this->sendResponse($transport, $error, null, ['status_code' => 404]);
 
             return null;
@@ -1280,7 +1280,7 @@ class Protocol
         }
 
         if (!$serves) {
-            $this->refuseOtherPrincipal($transport, $session);
+            $this->refuseOtherPrincipal($transport, $session, self::findRequestId($message));
 
             return null;
         }
@@ -1346,12 +1346,12 @@ class Protocol
     /**
      * @param TransportInterface<mixed> $transport
      */
-    private function refuseOtherPrincipal(TransportInterface $transport, SessionInterface $session): void
+    private function refuseOtherPrincipal(TransportInterface $transport, SessionInterface $session, string|int|null $requestId): void
     {
         $this->logRefusal('a request', $session);
 
         // Answered like an unknown session, so that another principal cannot tell the session exists.
-        $error = Error::forInvalidRequest(self::SESSION_NOT_FOUND_MESSAGE);
+        $error = Error::forInvalidRequest(self::SESSION_NOT_FOUND_MESSAGE, $requestId);
         $this->sendResponse($transport, $error, null, ['status_code' => 404]);
     }
 

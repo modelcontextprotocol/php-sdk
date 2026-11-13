@@ -7,7 +7,13 @@
 
 Over Streamable HTTP, a server has sessions only once you configure them with `setSession()`; without it, it
 serves handshake-era clients [without sessions](#serving-without-sessions). Over stdio, the connection has one
-session, which stays in memory unless `setSession()` names a store. Configure session storage and lifecycle:
+session, which stays in memory until the connection closes, without an idle timeout. Custom transports also
+keep implicit sessions without an idle timeout. Long-running workers serving multiple clients should
+configure expiry if connections can disappear without cleanup.
+
+Calling `setSession()` opts into the configured lifecycle on stdio and custom transports too.
+With no arguments it uses the one-hour in-memory default. A supplied store or manager keeps its own
+expiry policy. Configure session storage and lifecycle:
 
 ```php
 use Mcp\Server\Server;
