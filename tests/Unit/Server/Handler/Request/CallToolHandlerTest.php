@@ -235,6 +235,71 @@ class CallToolHandlerTest extends TestCase
         $this->assertEquals('Tool execution failed', $result->content[0]->text);
     }
 
+    public function testHandleToolCallExceptionWithoutStructuredContentLeavesTheFieldOut(): void
+    {
+        $request = $this->createCallToolRequest('failing_tool', []);
+
+        $this->registry->method('getTool')->willReturn($this->createToolReference('failing_tool', static fn () => null));
+        $this->referenceHandler->method('handle')->willThrowException(new ToolCallException('Tool execution failed'));
+
+        $response = $this->handler->handle($request, $this->session);
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertInstanceOf(CallToolResult::class, $response->result);
+        $this->assertFalse($response->result->hasStructuredContent());
+        $this->assertArrayNotHasKey('structuredContent', $response->result->jsonSerialize());
+    }
+
+    public function testHandleToolCallExceptionSendsItsStructuredContent(): void
+    {
+        $violations = ['violations' => [['field' => 'email', 'message' => 'This value is not a valid email address.']]];
+        $request = $this->createCallToolRequest('failing_tool', []);
+        $reference = $this->createToolReference('failing_tool', static fn () => null, self::WEATHER_OUTPUT_SCHEMA);
+
+        $this->session->method('get')->with('protocol_version')->willReturn('2025-11-25');
+        $this->registry->method('getTool')->willReturn($reference);
+        $this->referenceHandler->method('handle')->willThrowException(new ToolCallException('Invalid input', structuredContent: $violations));
+        $this->logger->expects($this->never())->method('warning');
+        $this->logger->expects($this->never())->method('error');
+
+        $response = $this->handler->handle($request, $this->session);
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertInstanceOf(CallToolResult::class, $response->result);
+        $this->assertTrue($response->result->isError);
+        $this->assertSame('Invalid input', $this->firstText($response->result));
+        $this->assertSame($violations, $response->result->structuredContent);
+    }
+
+    /**
+     * @dataProvider provideListStructuredContentRevisions
+     */
+    public function testHandleToolCallExceptionWarnsAboutNonObjectStructuredContent(string $negotiated, bool $warns): void
+    {
+        $violations = [['field' => 'email', 'message' => 'This value is not a valid email address.']];
+        $request = $this->createCallToolRequest('failing_tool', []);
+
+        $this->session->method('get')->with('protocol_version')->willReturn($negotiated);
+        $this->registry->method('getTool')->willReturn($this->createToolReference('failing_tool', static fn () => null));
+        $this->referenceHandler->method('handle')->willThrowException(new ToolCallException('Invalid input', structuredContent: $violations));
+        $this->logger->expects($warns ? $this->once() : $this->never())->method('warning');
+
+        $response = $this->handler->handle($request, $this->session);
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertInstanceOf(CallToolResult::class, $response->result);
+        $this->assertSame($violations, $response->result->structuredContent);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideListStructuredContentRevisions(): iterable
+    {
+        yield 'before SEP-2106' => ['2025-11-25', true];
+        yield 'from SEP-2106 on' => ['2026-07-28', false];
+    }
+
     public function testHandleToolCallExceptionLogsAtDebugLevel(): void
     {
         $request = $this->createCallToolRequest('failing_tool', ['param' => 'value']);
