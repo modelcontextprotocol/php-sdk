@@ -315,4 +315,21 @@ public function processFile(string $filename): string
 }
 ```
 
+A `ToolCallException` can also carry machine-readable details of the failure. They are sent as the `structuredContent`
+of the error result, next to the message in `content`, and are not validated against the `outputSchema`:
+
+```php
+#[McpTool]
+public function createUser(string $email): string
+{
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        throw new ToolCallException('Invalid input', structuredContent: [
+            'violations' => [['field' => 'email', 'message' => 'This value is not a valid email address.']],
+        ]);
+    }
+
+    // ...
+}
+```
+
 **Recommendation**: Use `ToolCallException` when you want to communicate specific errors to clients. Any other exception you throw will still be converted to JSON-RPC compliant errors but with generic error messages.
