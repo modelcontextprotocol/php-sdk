@@ -11,6 +11,7 @@
 
 namespace Mcp\Server\Skill;
 
+use Mcp\Schema\Exception\InvalidArgumentException as SchemaInvalidArgumentException;
 use Mcp\Schema\Extension\Skills\SkillMetadata;
 use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Exception\RuntimeException;
@@ -137,6 +138,10 @@ final class FrontmatterParser
     {
         [$frontmatter] = $this->parse($content);
 
-        return SkillMetadata::fromArray($frontmatter);
+        try {
+            return SkillMetadata::fromArray($frontmatter);
+        } catch (SchemaInvalidArgumentException $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 }
