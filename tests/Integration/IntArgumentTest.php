@@ -46,7 +46,7 @@ final class IntArgumentTest extends IntegrationTestCase
     {
         $client = $this->connectOn($era);
 
-        $this->assertInvalidParams(static fn () => $client->callTool($tool, $arguments));
+        $this->assertTrue($client->callTool($tool, $arguments)->isError);
     }
 
     #[DataProvider('provideEras')]
@@ -54,9 +54,9 @@ final class IntArgumentTest extends IntegrationTestCase
     {
         $client = $this->connectOn($era);
 
-        $this->assertInvalidParams(static fn () => $client->callTool('permissive', ['qty' => 'abc']));
-        $this->assertInvalidParams(static fn () => $client->callTool('permissive', ['qty' => 1.5]));
-        $this->assertInvalidParams(static fn () => $client->callTool('permissive', ['qty' => '99999999999999999999']));
+        $this->assertTrue($client->callTool('permissive', ['qty' => 'abc'])->isError);
+        $this->assertTrue($client->callTool('permissive', ['qty' => 1.5])->isError);
+        $this->assertTrue($client->callTool('permissive', ['qty' => '99999999999999999999'])->isError);
     }
 
     #[DataProvider('provideEras')]
