@@ -11,7 +11,7 @@
 
 namespace Mcp\Schema\Extension\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
+use Mcp\Schema\Exception\InvalidArgumentException;
 
 /**
  * The entry for a single skill, returned identically by both `skills/list` and

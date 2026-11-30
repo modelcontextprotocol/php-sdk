@@ -11,9 +11,9 @@
 
 namespace Mcp\Server\Skill;
 
-use Mcp\Exception\InvalidArgumentException;
-use Mcp\Exception\RuntimeException;
 use Mcp\Schema\Extension\Skills\SkillMetadata;
+use Mcp\Server\Exception\InvalidArgumentException;
+use Mcp\Server\Exception\RuntimeException;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 

@@ -226,7 +226,7 @@ The simplest way to expose a directory of skills is `addSkillsFromDirectory()`,
 which auto-enables the extension and registers every skill it finds:
 
 ```php
-use Mcp\Server;
+use Mcp\Server\Server;
 
 $server = Server::builder()
     ->setServerInfo('My Server', '1.0.0')
@@ -311,7 +311,8 @@ component, which is a dependency of this SDK.
 
 | Class | Purpose |
 | --- | --- |
-| `McpSkills` | Extension; provides `EXTENSION_ID`, `MIME_TYPE`, `URI_SCHEME`, `ENTRY_POINT`, `META_PREFIX` constants and the `skills/list`/`skills/get` handlers. |
+| `McpSkills` | Schema side of the extension: `EXTENSION_ID`, `MIME_TYPE`, `URI_SCHEME`, `ENTRY_POINT`, `META_PREFIX` constants, the capability payload and the two messages. |
+| `SkillsExtension` | Server side: answers `skills/list` and `skills/get` from a `SkillRegistry`. |
 | `SkillProvider` | Walks a directory and registers each skill (and its files) as `skill://` resources, recording each skill's manifest in a `SkillRegistry`. |
 | `SkillRegistry` | The skills a server serves, keyed by `SKILL.md` URI; backs `skills/list`/`skills/get`. |
 | `FrontmatterParser` | Splits a `SKILL.md` into its YAML frontmatter and markdown body. |

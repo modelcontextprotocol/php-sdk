@@ -11,12 +11,12 @@
 
 namespace Mcp\Server\Handler\Request\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
-use Mcp\Exception\InvalidCursorException;
 use Mcp\Schema\Extension\Skills\ListSkillsRequest;
 use Mcp\Schema\Extension\Skills\ListSkillsResult;
 use Mcp\Schema\JsonRpc\Request;
 use Mcp\Schema\JsonRpc\Response;
+use Mcp\Server\Exception\InvalidArgumentException;
+use Mcp\Server\Exception\InvalidCursorException;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
 use Mcp\Server\Session\SessionInterface;
 use Mcp\Server\Skill\SkillRegistry;

@@ -11,13 +11,14 @@
 
 namespace Mcp\Tests\Unit\Server\Skill;
 
-use Mcp\Exception\LogicException;
 use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Extension\Skills\McpSkills;
+use Mcp\Schema\RequestMeta;
 use Mcp\Schema\ServerCapabilities;
-use Mcp\Server;
+use Mcp\Server\Exception\LogicException;
+use Mcp\Server\Server;
 use Mcp\Server\Skill\SkillRegistry;
-use Mcp\Server\Stateless\RequestMeta;
+use Mcp\Server\Skill\SkillsExtension;
 use Mcp\Server\Stateless\StatelessProtocol;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -133,7 +134,7 @@ class SkillsDispatchTest extends TestCase
         $builder = Server::builder()
             ->setServerInfo('test-server', '1.0.0')
             ->setCapabilities(new ServerCapabilities(resources: false))
-            ->enableExtension(new McpSkills(new SkillRegistry()));
+            ->enableExtension(new SkillsExtension(new SkillRegistry()));
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('must declare "resources"');

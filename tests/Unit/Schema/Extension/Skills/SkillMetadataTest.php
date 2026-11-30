@@ -11,7 +11,7 @@
 
 namespace Mcp\Tests\Unit\Schema\Extension\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
+use Mcp\Schema\Exception\InvalidArgumentException;
 use Mcp\Schema\Extension\Skills\SkillMetadata;
 use PHPUnit\Framework\TestCase;
 

@@ -20,7 +20,7 @@ Server::builder()
     ->build();
 ```
 
-This auto-enables the `McpSkills` extension and registers every `SKILL.md` (plus supporting
+This auto-enables the skills extension (`SkillsExtension`) and registers every `SKILL.md` (plus supporting
 files) as a `skill://` resource, and its manifest as a `skills/list`/`skills/get` entry.
 
 ## Layout & URIs

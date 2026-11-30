@@ -11,13 +11,13 @@
 
 namespace Mcp\Server\Skill;
 
-use Mcp\Exception\InvalidArgumentException;
-use Mcp\Exception\ResourceReadException;
 use Mcp\Schema\Extension\Skills\McpSkills;
 use Mcp\Schema\Extension\Skills\Skill;
 use Mcp\Schema\Extension\Skills\SkillMetadata;
 use Mcp\Schema\Extension\Skills\SkillResource;
 use Mcp\Server\Builder;
+use Mcp\Server\Exception\InvalidArgumentException;
+use Mcp\Server\Exception\ResourceReadException;
 
 /**
  * Exposes a directory of skills as `skill://` resources on a {@see Builder}, and registers each

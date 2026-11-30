@@ -11,7 +11,7 @@
 
 namespace Mcp\Tests\Unit\Server\Skill;
 
-use Mcp\Exception\InvalidArgumentException;
+use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Skill\FrontmatterParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

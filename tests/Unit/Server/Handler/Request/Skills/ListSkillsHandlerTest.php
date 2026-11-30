@@ -11,11 +11,11 @@
 
 namespace Mcp\Tests\Unit\Server\Handler\Request\Skills;
 
-use Mcp\Exception\InvalidCursorException;
 use Mcp\Schema\Extension\Skills\ListSkillsRequest;
 use Mcp\Schema\Extension\Skills\ListSkillsResult;
 use Mcp\Schema\Extension\Skills\Skill;
 use Mcp\Schema\Extension\Skills\SkillMetadata;
+use Mcp\Server\Exception\InvalidCursorException;
 use Mcp\Server\Handler\Request\Skills\ListSkillsHandler;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\Session;
@@ -122,7 +122,7 @@ class ListSkillsHandlerTest extends TestCase
 
     public function testRejectsAPageSizeBelowOne(): void
     {
-        $this->expectException(\Mcp\Exception\InvalidArgumentException::class);
+        $this->expectException(\Mcp\Server\Exception\InvalidArgumentException::class);
 
         new ListSkillsHandler($this->registry, pageSize: 0);
     }

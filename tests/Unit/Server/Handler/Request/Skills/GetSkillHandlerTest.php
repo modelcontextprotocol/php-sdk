@@ -11,11 +11,11 @@
 
 namespace Mcp\Tests\Unit\Server\Handler\Request\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
 use Mcp\Schema\Extension\Skills\GetSkillRequest;
 use Mcp\Schema\Extension\Skills\GetSkillResult;
 use Mcp\Schema\Extension\Skills\Skill;
 use Mcp\Schema\Extension\Skills\SkillMetadata;
+use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Handler\Request\Skills\GetSkillHandler;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\Session;

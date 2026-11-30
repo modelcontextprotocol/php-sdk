@@ -11,7 +11,7 @@
 
 namespace Mcp\Schema\Extension\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
+use Mcp\Schema\Exception\InvalidArgumentException;
 
 /**
  * A file belonging to a skill, with the digest and size of its content.

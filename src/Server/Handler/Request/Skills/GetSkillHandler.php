@@ -11,11 +11,11 @@
 
 namespace Mcp\Server\Handler\Request\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
 use Mcp\Schema\Extension\Skills\GetSkillRequest;
 use Mcp\Schema\Extension\Skills\GetSkillResult;
 use Mcp\Schema\JsonRpc\Request;
 use Mcp\Schema\JsonRpc\Response;
+use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
 use Mcp\Server\Session\SessionInterface;
 use Mcp\Server\Skill\SkillRegistry;

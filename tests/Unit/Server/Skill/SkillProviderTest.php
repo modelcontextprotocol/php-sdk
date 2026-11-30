@@ -11,12 +11,12 @@
 
 namespace Mcp\Tests\Unit\Server\Skill;
 
-use Mcp\Exception\InvalidArgumentException;
-use Mcp\Exception\ResourceReadException;
 use Mcp\Schema\Extension\Skills\McpSkills;
 use Mcp\Schema\Extension\Skills\SkillResource;
-use Mcp\Server;
 use Mcp\Server\Builder;
+use Mcp\Server\Exception\InvalidArgumentException;
+use Mcp\Server\Exception\ResourceReadException;
+use Mcp\Server\Server;
 use Mcp\Server\Skill\SkillProvider;
 use Mcp\Server\Skill\SkillRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;

@@ -11,7 +11,7 @@
 
 namespace Mcp\Schema\Extension\Skills;
 
-use Mcp\Exception\InvalidArgumentException;
+use Mcp\Schema\Exception\InvalidArgumentException;
 
 /**
  * The parsed YAML frontmatter of a `SKILL.md` file, rendered verbatim per the

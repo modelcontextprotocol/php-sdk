@@ -64,6 +64,7 @@ use Mcp\Server\Session\SessionManagerInterface;
 use Mcp\Server\Session\SessionStoreInterface;
 use Mcp\Server\Skill\SkillProvider;
 use Mcp\Server\Skill\SkillRegistry;
+use Mcp\Server\Skill\SkillsExtension;
 use Mcp\Server\Stateless\RequestStateBinderInterface;
 use Mcp\Server\Stateless\RequestStateCodec;
 use Mcp\Server\Stateless\StandardHeaderValidator;
@@ -556,7 +557,7 @@ final class Builder
     {
         if (null === $this->skillRegistry) {
             $this->skillRegistry = new SkillRegistry();
-            $this->enableExtension(new McpSkills($this->skillRegistry));
+            $this->enableExtension(new SkillsExtension($this->skillRegistry));
         }
 
         ($provider ?? new SkillProvider())->registerInto($this, $this->skillRegistry, $directory);
