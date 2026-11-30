@@ -26,6 +26,7 @@ use Mcp\Server\Exception\ToolCallException;
 use Mcp\Server\Exception\ToolNotFoundException;
 use Mcp\Server\Handler\Request\CallToolHandler;
 use Mcp\Server\Session\SessionInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -458,9 +459,28 @@ class CallToolHandlerTest extends TestCase
         $this->assertEquals('Error while executing tool', $response->message);
     }
 
-    public function testHandleAnswersInvalidParamsFromReferenceHandlerWithInvalidParams(): void
+    #[DataProvider('provideRevisionsReportingRefusedArgumentsAsToolErrors')]
+    public function testArgumentsTheReferenceHandlerRefusesAreReportedAsAToolError(?string $negotiated): void
     {
         $request = $this->createCallToolRequest('order', ['qty' => 'abc']);
+        $this->session->method('get')->with('protocol_version')->willReturn($negotiated);
+        $this->registry->method('getTool')->willReturn($this->createToolReference('order', static fn () => null));
+        $this->referenceHandler->method('handle')->willThrowException(RegistryException::invalidParams('Cannot cast value to integer.'));
+
+        $response = $this->handler->handle($request, $this->session);
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertEquals($request->getId(), $response->id);
+        $this->assertInstanceOf(CallToolResult::class, $response->result);
+        $this->assertTrue($response->result->isError);
+        $this->assertSame('Cannot cast value to integer.', $this->firstText($response->result));
+    }
+
+    #[DataProvider('provideRevisionsReportingRefusedArgumentsAsProtocolErrors')]
+    public function testHandleAnswersInvalidParamsFromReferenceHandlerWithInvalidParams(string $negotiated): void
+    {
+        $request = $this->createCallToolRequest('order', ['qty' => 'abc']);
+        $this->session->method('get')->with('protocol_version')->willReturn($negotiated);
         $this->registry->method('getTool')->willReturn($this->createToolReference('order', static fn () => null));
         $this->referenceHandler->method('handle')->willThrowException(RegistryException::invalidParams('Cannot cast value to integer.'));
 
@@ -805,9 +825,7 @@ class CallToolHandlerTest extends TestCase
         $this->assertNull($response->result->structuredContent);
     }
 
-    /**
-     * @dataProvider provideRevisionsReportingRefusedArgumentsAsToolErrors
-     */
+    #[DataProvider('provideRevisionsReportingRefusedArgumentsAsToolErrors')]
     public function testArgumentsRefusedByTheInputSchemaAreReportedAsAToolError(?string $negotiated): void
     {
         $request = $this->createCallToolRequest('strict', ['example' => 123]);
@@ -840,10 +858,8 @@ class CallToolHandlerTest extends TestCase
         yield 'no revision negotiated' => [null];
     }
 
-    /**
-     * @dataProvider provideRevisionsReportingRefusedArgumentsAsProtocolErrors
-     */
-    public function testArgumentsRefusedByTheInputSchemaStayAProtocolErrorBeforeRevision20251125(string $negotiated): void
+    #[DataProvider('provideRevisionsReportingRefusedArgumentsAsProtocolErrors')]
+    public function testValidationError(string $negotiated): void
     {
         $request = $this->createCallToolRequest('strict', ['example' => 123]);
         $toolReference = $this->createToolReference('strict', static fn () => 'unused');

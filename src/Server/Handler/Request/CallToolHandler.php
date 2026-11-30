@@ -94,8 +94,6 @@ final class CallToolHandler implements RequestHandlerInterface
                 'validation_errors' => $validationErrors,
             ]);
 
-            // SEP-1303: an input validation error is a tool execution error,
-            // which the model reads and can answer with adjusted arguments.
             if ($context->getProtocolVersion()->reportsInvalidToolArgumentsAsToolError()) {
                 return new Response($request->getId(), CallToolResult::error([new TextContent($summaryMessage)]));
             }
@@ -175,6 +173,10 @@ final class CallToolHandler implements RequestHandlerInterface
         } catch (\Throwable $e) {
             if ($e instanceof RegistryException && $e->isInvalidParams()) {
                 $this->logger->warning('Invalid arguments for tool', ['name' => $toolName, 'exception' => $e]);
+
+                if ($context->getProtocolVersion()->reportsInvalidToolArgumentsAsToolError()) {
+                    return new Response($request->getId(), CallToolResult::error([new TextContent($e->getMessage())]));
+                }
 
                 return Error::forInvalidParams($e->getMessage(), $request->getId());
             }
