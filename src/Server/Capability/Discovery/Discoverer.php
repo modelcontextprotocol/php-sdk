@@ -89,6 +89,7 @@ final class Discoverer implements DiscovererInterface
         $resources = [];
         $prompts = [];
         $resourceTemplates = [];
+        $toolGroups = [];
 
         try {
             $finder = new Finder();
@@ -115,7 +116,7 @@ final class Discoverer implements DiscovererInterface
                 ->name($namePatterns);
 
             foreach ($finder as $file) {
-                $this->processFile($file, $discoveredCount, $tools, $resources, $prompts, $resourceTemplates);
+                $this->processFile($file, $discoveredCount, $tools, $resources, $prompts, $resourceTemplates, $toolGroups);
             }
         } catch (\Throwable $e) {
             $this->logger->error('Error during file finding process for MCP discovery'.json_encode($e->getTrace(), \JSON_PRETTY_PRINT), [
@@ -132,7 +133,7 @@ final class Discoverer implements DiscovererInterface
             'resourceTemplates' => $discoveredCount['resourceTemplates'],
         ]);
 
-        return new DiscoveryState($tools, $resources, $prompts, $resourceTemplates);
+        return new DiscoveryState($tools, $resources, $prompts, $resourceTemplates, $toolGroups);
     }
 
     /**
@@ -143,8 +144,9 @@ final class Discoverer implements DiscovererInterface
      * @param array<string, ResourceReference>         $resources
      * @param array<string, PromptReference>           $prompts
      * @param array<string, ResourceTemplateReference> $resourceTemplates
+     * @param array<string, list<string>>              $toolGroups
      */
-    private function processFile(SplFileInfo $file, array &$discoveredCount, array &$tools, array &$resources, array &$prompts, array &$resourceTemplates): void
+    private function processFile(SplFileInfo $file, array &$discoveredCount, array &$tools, array &$resources, array &$prompts, array &$resourceTemplates, array &$toolGroups): void
     {
         $className = $this->getClassFromFile($file);
         if (!$className) {
@@ -168,7 +170,7 @@ final class Discoverer implements DiscovererInterface
                     foreach ($attributeTypes as $attributeType) {
                         $classAttribute = $reflectionClass->getAttributes($attributeType, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
                         if ($classAttribute) {
-                            $this->processMethod($invokeMethod, $discoveredCount, $classAttribute, $tools, $resources, $prompts, $resourceTemplates);
+                            $this->processMethod($invokeMethod, $discoveredCount, $classAttribute, $tools, $resources, $prompts, $resourceTemplates, $toolGroups);
                             $processedViaClassAttribute = true;
                             break;
                         }
@@ -188,7 +190,7 @@ final class Discoverer implements DiscovererInterface
                     foreach ($attributeTypes as $attributeType) {
                         $methodAttribute = $method->getAttributes($attributeType, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
                         if ($methodAttribute) {
-                            $this->processMethod($method, $discoveredCount, $methodAttribute, $tools, $resources, $prompts, $resourceTemplates);
+                            $this->processMethod($method, $discoveredCount, $methodAttribute, $tools, $resources, $prompts, $resourceTemplates, $toolGroups);
                             break;
                         }
                     }
@@ -216,8 +218,9 @@ final class Discoverer implements DiscovererInterface
      * @param array<string, ResourceReference>                                        $resources
      * @param array<string, PromptReference>                                          $prompts
      * @param array<string, ResourceTemplateReference>                                $resourceTemplates
+     * @param array<string, list<string>>                                             $toolGroups
      */
-    private function processMethod(\ReflectionMethod $method, array &$discoveredCount, \ReflectionAttribute $attribute, array &$tools, array &$resources, array &$prompts, array &$resourceTemplates): void
+    private function processMethod(\ReflectionMethod $method, array &$discoveredCount, \ReflectionAttribute $attribute, array &$tools, array &$resources, array &$prompts, array &$resourceTemplates, array &$toolGroups): void
     {
         $className = $method->getDeclaringClass()->getName();
         $methodName = $method->getName();
@@ -242,6 +245,9 @@ final class Discoverer implements DiscovererInterface
                     outputSchema: $outputSchema,
                 );
                 $tools[$name] = new ToolReference($tool, [$className, $methodName]);
+                if ([] !== $instance->groups) {
+                    $toolGroups[$name] = $instance->groups;
+                }
                 ++$discoveredCount['tools'];
             } elseif ($instance instanceof McpResource) {
                 $name = ElementMetadataResolver::resolveName($method, $instance->name);
