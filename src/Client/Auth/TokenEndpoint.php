@@ -56,7 +56,10 @@ final class TokenEndpoint
         ?string $privateKeyPem = null,
         string $signingAlgorithm = 'RS256',
     ): AccessToken {
-        $parameters['client_id'] = $client->clientId;
+        // RFC 6749 section 2.3: do not combine header and body client authentication.
+        if (TokenEndpointAuthMethod::ClientSecretBasic !== $client->tokenEndpointAuthMethod) {
+            $parameters['client_id'] = $client->clientId;
+        }
         $authorization = null;
 
         switch ($client->tokenEndpointAuthMethod) {
