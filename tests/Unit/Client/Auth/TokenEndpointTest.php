@@ -31,49 +31,62 @@ use Psr\Http\Message\ResponseInterface;
 final class TokenEndpointTest extends TestCase
 {
     /**
-     * @return iterable<string, array{TokenEndpointAuthMethod, ?string, array<string, string>}>
+     * @return iterable<string, array{TokenEndpointAuthMethod, ?string, array<string, string>, array<string, string>}>
      */
     public static function authenticationProvider(): iterable
     {
-        yield 'a public client sends only its id' => [
-            TokenEndpointAuthMethod::None,
-            null,
-            ['client_id' => 'a-client'],
-        ];
+        foreach (self::grantProvider() as $grant => [$parameters]) {
+            yield $grant.' with a public client' => [
+                TokenEndpointAuthMethod::None,
+                null,
+                ['client_id' => 'a-client'],
+                $parameters,
+            ];
 
-        yield 'a secret in the header' => [
-            TokenEndpointAuthMethod::ClientSecretBasic,
-            'Basic '.base64_encode('a-client:a-secret'),
-            ['client_id' => 'a-client'],
-        ];
+            yield $grant.' with a secret in the header' => [
+                TokenEndpointAuthMethod::ClientSecretBasic,
+                'Basic '.base64_encode('a-client:a-secret'),
+                [],
+                $parameters,
+            ];
 
-        yield 'a secret in the body' => [
-            TokenEndpointAuthMethod::ClientSecretPost,
-            null,
-            ['client_id' => 'a-client', 'client_secret' => 'a-secret'],
-        ];
+            yield $grant.' with a secret in the body' => [
+                TokenEndpointAuthMethod::ClientSecretPost,
+                null,
+                ['client_id' => 'a-client', 'client_secret' => 'a-secret'],
+                $parameters,
+            ];
+        }
     }
 
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function grantProvider(): iterable
+    {
+        yield 'authorization code' => [['grant_type' => 'authorization_code', 'code' => 'a-code']];
+        yield 'refresh token' => [['grant_type' => 'refresh_token', 'refresh_token' => 'a-refresh-token']];
+        yield 'client credentials' => [['grant_type' => 'client_credentials']];
+        yield 'JWT bearer' => [['grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion' => 'a-grant-assertion']];
+    }
+
+    /**
+     * @param array<string, string> $expectedFields
+     * @param array<string, string> $parameters
+     */
     #[DataProvider('authenticationProvider')]
     #[TestDox('the client authenticates with: $_dataName')]
-    public function testClientAuthentication(TokenEndpointAuthMethod $method, ?string $authorization, array $expectedFields): void
+    public function testClientAuthentication(TokenEndpointAuthMethod $method, ?string $authorization, array $expectedFields, array $parameters): void
     {
         $server = new CapturingTokenServer();
         $this->endpoint($server)->request(
             $this->metadata(),
             new ClientRegistration('a-client', 'a-secret', $method),
-            ['grant_type' => 'authorization_code', 'code' => 'a-code'],
+            $parameters,
         );
 
         $this->assertSame($authorization, $server->authorization);
-
-        foreach ($expectedFields as $field => $value) {
-            $this->assertSame($value, $server->form[$field] ?? null, \sprintf('Expected "%s" in the request body.', $field));
-        }
-
-        if (TokenEndpointAuthMethod::ClientSecretPost !== $method) {
-            $this->assertArrayNotHasKey('client_secret', $server->form);
-        }
+        $this->assertSame($parameters + $expectedFields, $server->form);
     }
 
     // RFC 6749 section 2.3.1 form-urlencodes both halves before joining them, which is
@@ -134,9 +147,13 @@ final class TokenEndpointTest extends TestCase
         }
     }
 
+    /**
+     * @param array<string, string> $parameters
+     */
     #[RequiresPhpExtension('openssl')]
+    #[DataProvider('grantProvider')]
     #[TestDox('a private key assertion verifies against the public key, and names the client')]
-    public function testPrivateKeyJwtAssertion(): void
+    public function testPrivateKeyJwtAssertion(array $parameters): void
     {
         $key = openssl_pkey_new(['private_key_type' => \OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $this->assertNotFalse($key);
@@ -146,12 +163,17 @@ final class TokenEndpointTest extends TestCase
         $this->endpoint($server)->request(
             $this->metadata(),
             new ClientRegistration('a-client', null, TokenEndpointAuthMethod::PrivateKeyJwt),
-            ['grant_type' => 'client_credentials'],
+            $parameters,
             $privateKey,
             'ES256',
         );
 
-        $this->assertSame('urn:ietf:params:oauth:client-assertion-type:jwt-bearer', $server->form['client_assertion_type'] ?? null);
+        $this->assertNull($server->authorization);
+        $this->assertSame($parameters + [
+            'client_id' => 'a-client',
+            'client_assertion_type' => 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+            'client_assertion' => $server->form['client_assertion'],
+        ], $server->form);
 
         $details = openssl_pkey_get_details($key);
         $this->assertIsArray($details);
