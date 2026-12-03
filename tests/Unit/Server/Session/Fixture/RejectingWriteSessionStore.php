@@ -16,8 +16,6 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A session store that declines writes while told to, as a full or read-only backend does.
- *
- * @author Mahbubul Alam Rifat
  */
 final class RejectingWriteSessionStore extends InMemorySessionStore
 {

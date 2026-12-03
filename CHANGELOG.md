@@ -12,7 +12,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
-* Answer an `initialize` request over Streamable HTTP with a 503 and no `Mcp-Session-Id` when the session store rejects the write of the new session.
+* Return HTTP 503 and no `Mcp-Session-Id` when the session store rejects the write of a new session.
 
 0.10.0
 ------

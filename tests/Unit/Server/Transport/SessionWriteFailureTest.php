@@ -21,11 +21,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-/**
- * A handshake over HTTP only succeeds when the session it opens was stored.
- *
- * @author Mahbubul Alam Rifat
- */
 final class SessionWriteFailureTest extends TestCase
 {
     private Psr17Factory $factory;
