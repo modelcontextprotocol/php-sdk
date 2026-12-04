@@ -173,13 +173,23 @@ final class McpHeader
      */
     public static function annotations(array $schema, string $prefix = ''): array
     {
+        $found = [];
+        self::collectAnnotations($schema, $prefix, $found);
+
+        return $found;
+    }
+
+    /**
+     * @param array<string, mixed>                 $schema
+     * @param list<array{string, ?string, string}> $found
+     */
+    private static function collectAnnotations(array $schema, string $prefix, array &$found): void
+    {
         $properties = $schema['properties'] ?? null;
 
         if (!\is_array($properties)) {
-            return [];
+            return;
         }
-
-        $found = [];
 
         foreach ($properties as $property => $definition) {
             if (!\is_array($definition)) {
@@ -197,10 +207,8 @@ final class McpHeader
                 }
             }
 
-            $found = [...$found, ...self::annotations($definition, $path)];
+            self::collectAnnotations($definition, $path, $found);
         }
-
-        return $found;
     }
 
     /**
