@@ -93,6 +93,15 @@ final class SseParserTest extends TestCase
         $this->assertSame(['data' => "one\n two\n", 'id' => '42', 'retry' => 500], $parser->next());
     }
 
+    public function testParsesMessageEventWithSingleDataLine(): void
+    {
+        $parser = new SseParser(1024);
+        $parser->append("event: message\ndata:  payload\n\nevent: message\ndata: second\rid: 42\n\n");
+
+        $this->assertSame(['data' => ' payload', 'id' => null, 'retry' => null], $parser->next());
+        $this->assertSame(['data' => 'second', 'id' => '42', 'retry' => null], $parser->next());
+    }
+
     #[TestDox('an ID containing NUL and a retry value that is not an integer are ignored')]
     public function testIgnoresInvalidIdAndRetry(): void
     {
