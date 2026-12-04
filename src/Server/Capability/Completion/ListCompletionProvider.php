@@ -26,7 +26,10 @@ class ListCompletionProvider implements ProviderInterface
      */
     public function __construct(array $values)
     {
-        $this->values = array_values(array_map(strval(...), $values));
+        $this->values = [];
+        foreach ($values as $value) {
+            $this->values[] = (string) $value;
+        }
     }
 
     public function getCompletions(string $currentValue): array
