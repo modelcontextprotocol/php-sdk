@@ -69,9 +69,21 @@ final class ElicitationReplay
         $this->payload = $input?->requestState() ?? [];
 
         $carried = $this->payload[self::CARRIED_ANSWERS] ?? [];
+        $responses = $input?->all() ?? [];
 
         if (\is_array($carried)) {
-            $this->answers = array_filter($carried, \is_array(...));
+            if ([] !== $responses) {
+                $carried = array_filter($carried, \is_array(...));
+            } else {
+                foreach ($carried as $answer) {
+                    if (!\is_array($answer)) {
+                        $carried = array_filter($carried, \is_array(...));
+                        break;
+                    }
+                }
+            }
+
+            $this->answers = $carried;
         }
 
         // Lifted out, so what is sealed again is what this run could still use
@@ -80,7 +92,7 @@ final class ElicitationReplay
 
         // What this round answered wins over what an earlier one did: a key is
         // only re-asked because its old answer was not usable.
-        foreach ($input?->all() ?? [] as $key => $answer) {
+        foreach ($responses as $key => $answer) {
             if (\is_array($answer)) {
                 $this->answers[$key] = $answer;
             }
