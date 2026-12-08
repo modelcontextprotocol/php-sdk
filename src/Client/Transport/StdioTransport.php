@@ -262,16 +262,16 @@ class StdioTransport extends BaseTransport
 
         $data = fread($this->stdout, 8192);
         if (false !== $data && '' !== $data) {
-            if (\strlen($this->inputBuffer) + \strlen($data) > $this->maxBufferSize) {
-                $this->abortInput(\sprintf('buffered %d bytes without a newline, exceeding the %d byte limit', \strlen($this->inputBuffer) + \strlen($data), $this->maxBufferSize));
-
-                return;
-            }
-
             $this->inputBuffer .= $data;
         }
 
         while (false !== ($pos = strpos($this->inputBuffer, "\n"))) {
+            if ($pos > $this->maxBufferSize) {
+                $this->abortInput(\sprintf('a line of %d bytes exceeds the %d byte limit', $pos, $this->maxBufferSize));
+
+                return;
+            }
+
             $line = substr($this->inputBuffer, 0, $pos);
             $this->inputBuffer = substr($this->inputBuffer, $pos + 1);
 
@@ -279,6 +279,12 @@ class StdioTransport extends BaseTransport
             if (!empty($trimmed)) {
                 $this->handleMessage($trimmed);
             }
+        }
+
+        if (\strlen($this->inputBuffer) > $this->maxBufferSize) {
+            $this->abortInput(\sprintf('buffered %d bytes without a newline, exceeding the %d byte limit', \strlen($this->inputBuffer), $this->maxBufferSize));
+
+            return;
         }
 
         // Only on an empty read, so an answer arriving with the end of output is taken first.
