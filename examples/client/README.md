@@ -22,6 +22,16 @@ php -S localhost:8000 examples/server/discovery-calculator/server.php
 php examples/client/http_discovery_calculator.php
 ```
 
+## Floo client (remote server with a bearer token)
+
+Connects to [Floo](https://getfloo.com), a hosted remote MCP server for building and running
+production web apps, authenticating with an API key passed as a bearer token:
+
+```bash
+export FLOO_KEY=your-floo-api-key
+php examples/client/http_floo_client.php
+```
+
 ## OAuth client
 
 Connects to a server that requires authorization. The client starts with nothing: the
