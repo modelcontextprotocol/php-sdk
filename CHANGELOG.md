@@ -11,7 +11,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 ### Client
 
-* Fix stdio input aborting when several valid messages read together exceed the per-line buffer limit.
+* Fix stdio and HTTP SSE input aborting when several valid messages read together exceed the buffer limit.
 
 ### Server
 
