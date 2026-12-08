@@ -87,7 +87,8 @@ $logger = new class extends AbstractLogger {
     /** @var list<string> */
     public array $callbackFailures = [];
 
-    public function log($level, string|Stringable $message, array $context = []): void
+    /** @param string|Stringable $message */
+    public function log($level, $message, array $context = []): void
     {
         if ('Progress callback failed' === $message && ($context['exception'] ?? null) instanceof LogicException) {
             $this->callbackFailures[] = $context['exception']->getMessage();
