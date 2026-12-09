@@ -358,12 +358,25 @@ class Protocol
             return;
         }
 
+        $saved = false;
+
         try {
-            $session->save();
+            $saved = $session->save();
         } catch (\Throwable $e) {
             // The responses already reached the transport: an error for the same requests would contradict them.
             $this->logger->error(\sprintf('Failed to save session: %s', $e->getMessage()), ['exception' => $e]);
         }
+
+        if (!$saved && $message instanceof InitializeRequest && $transport instanceof StreamableHttpTransport) {
+            $this->refuseUnsavedHandshake($transport, $session, $message);
+        }
+    }
+
+    private function refuseUnsavedHandshake(StreamableHttpTransport $transport, SessionInterface $session, InitializeRequest $request): void
+    {
+        $this->logger->error('Failed to save the session of an initialize request.', ['session_id' => $session->getId()->toRfc4122()]);
+
+        $this->sendResponse($transport, Error::forInternalError('Session store is unavailable.', $request->getId()), null, ['status_code' => 503]);
     }
 
     /**
