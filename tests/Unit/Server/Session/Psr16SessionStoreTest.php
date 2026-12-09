@@ -40,4 +40,54 @@ final class Psr16SessionStoreTest extends TestCase
             $this->assertSame($failure, $e->getPrevious());
         }
     }
+
+    public function testReadReportsAMissingSession(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturn(false);
+
+        $this->assertFalse((new Psr16SessionStore($cache))->read(Uuid::v4()));
+    }
+
+    public function testReadThrowsWhenTheCacheIsUnavailable(): void
+    {
+        $failure = new \RuntimeException('Connection refused');
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willThrowException($failure);
+
+        try {
+            (new Psr16SessionStore($cache))->read(Uuid::v4());
+            $this->fail('Expected a SessionStoreException.');
+        } catch (SessionStoreException $e) {
+            $this->assertSame($failure, $e->getPrevious());
+        }
+    }
+
+    public function testWriteThrowsWhenTheCacheIsUnavailable(): void
+    {
+        $failure = new \RuntimeException('Connection refused');
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('set')->willThrowException($failure);
+
+        try {
+            (new Psr16SessionStore($cache))->write(Uuid::v4(), 'data');
+            $this->fail('Expected a SessionStoreException.');
+        } catch (SessionStoreException $e) {
+            $this->assertSame($failure, $e->getPrevious());
+        }
+    }
+
+    public function testDestroyThrowsWhenTheCacheIsUnavailable(): void
+    {
+        $failure = new \RuntimeException('Connection refused');
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('delete')->willThrowException($failure);
+
+        try {
+            (new Psr16SessionStore($cache))->destroy(Uuid::v4());
+            $this->fail('Expected a SessionStoreException.');
+        } catch (SessionStoreException $e) {
+            $this->assertSame($failure, $e->getPrevious());
+        }
+    }
 }

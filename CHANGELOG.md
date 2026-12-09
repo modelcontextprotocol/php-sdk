@@ -12,6 +12,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* Throw a `SessionStoreException` from `Psr16SessionStore::read()`, `write()` and `destroy()` when the cache is unavailable, as `exists()` already did.
 
 0.10.0
 ------

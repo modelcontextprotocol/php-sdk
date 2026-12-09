@@ -37,6 +37,8 @@ interface SessionStoreInterface
      * If nothing was read, it must return false.
      *
      * @param Uuid $id the session id to read data for
+     *
+     * @throws SessionStoreException if the store cannot be reached
      */
     public function read(Uuid $id): string|false;
 
@@ -45,6 +47,8 @@ interface SessionStoreInterface
      *
      * @param Uuid   $id   the session id
      * @param string $data the encoded session data
+     *
+     * @throws SessionStoreException if the store cannot be reached
      */
     public function write(Uuid $id, string $data): bool;
 
@@ -53,6 +57,8 @@ interface SessionStoreInterface
      *
      * @param Uuid $id The session ID being destroyed.
      *                 The return value (usually TRUE on success, FALSE on failure).
+     *
+     * @throws SessionStoreException if the store cannot be reached
      */
     public function destroy(Uuid $id): bool;
 
