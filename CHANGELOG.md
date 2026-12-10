@@ -9,6 +9,10 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 * Publish `Mcp\Schema`, `Mcp\Client` and `Mcp\Server` as the separate packages `mcp/schema`, `mcp/client` and `mcp/server`; `mcp/sdk` still contains all three
 
+### Client
+
+* Fix stdio and HTTP SSE input aborting when several valid messages read together exceed the buffer limit.
+
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.

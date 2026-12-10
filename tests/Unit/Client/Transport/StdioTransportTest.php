@@ -21,6 +21,7 @@ use Mcp\Client\State\ClientState;
 use Mcp\Client\Transport\StdioTransport;
 use Mcp\Client\Transport\TransportInterface;
 use Mcp\Schema\ClientCapabilities;
+use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Implementation;
 use Mcp\Schema\JsonRpc\Error;
 use Mcp\Schema\JsonRpc\Response;
@@ -78,6 +79,119 @@ final class StdioTransportTest extends TestCase
         $this->invokeProcessInput($transport);
 
         $this->assertSame(['{"a":1}', '{"b":2}'], $messages);
+    }
+
+    public function testSeveralFramesCanExceedTheCapTogether(): void
+    {
+        $transport = new StdioTransport(command: 'true', maxBufferSize: 64);
+        $messages = [];
+        $transport->onMessage(static function (string $message) use (&$messages): void {
+            $messages[] = $message;
+        });
+        $line = json_encode(['text' => str_repeat('a', 50)], \JSON_THROW_ON_ERROR);
+
+        $this->setStdout($transport, $this->stream($line."\n".$line."\n"));
+        $this->invokeProcessInput($transport);
+
+        $this->assertSame([$line, $line], $messages);
+    }
+
+    public function testPartialFrameCanFinishAlongsideAnotherFrame(): void
+    {
+        $transport = new StdioTransport(command: 'true', maxBufferSize: 64);
+        $messages = [];
+        $transport->onMessage(static function (string $message) use (&$messages): void {
+            $messages[] = $message;
+        });
+        $line = json_encode(['text' => str_repeat('a', 50)], \JSON_THROW_ON_ERROR);
+
+        $this->setStdout($transport, $this->stream(substr($line, 0, 50)));
+        $this->invokeProcessInput($transport);
+        $this->assertSame([], $messages);
+
+        $this->setStdout($transport, $this->stream(substr($line, 50)."\n".$line."\n".'{"partial":'));
+        $this->invokeProcessInput($transport);
+
+        $this->assertSame([$line, $line], $messages);
+        $this->assertSame('{"partial":', $this->readPrivate($transport, 'inputBuffer'));
+    }
+
+    public function testFrameNearDefaultCapCanEndBetweenOtherFrames(): void
+    {
+        $transport = new StdioTransport(command: 'true');
+        $messages = [];
+        $transport->onMessage(static function (string $message) use (&$messages): void {
+            $messages[] = $message;
+        });
+        $small = json_encode(['text' => str_repeat('b', 100)], \JSON_THROW_ON_ERROR);
+        $large = json_encode(['text' => str_repeat('a', StdioTransport::DEFAULT_MAX_BUFFER_SIZE - 32)], \JSON_THROW_ON_ERROR);
+        $wire = $small."\n".$large."\n".$small."\n";
+        $this->setStdout($transport, $this->stream($wire));
+
+        for ($read = 0; $read < \strlen($wire); $read += 8192) {
+            $this->invokeProcessInput($transport);
+        }
+
+        $this->assertCount(3, $messages);
+        $this->assertSame($small, $messages[0]);
+        $this->assertSame(hash('sha256', $large), hash('sha256', $messages[1]));
+        $this->assertSame($small, $messages[2]);
+        $this->assertSame('', $this->readPrivate($transport, 'inputBuffer'));
+    }
+
+    public function testCompleteOverLengthFrameIsAborted(): void
+    {
+        $transport = new StdioTransport(command: 'true', maxBufferSize: 64);
+        $state = new ClientState();
+        $state->addPendingRequest(1, 30);
+        $transport->setState($state);
+        $messages = [];
+        $transport->onMessage(static function (string $message) use (&$messages): void {
+            $messages[] = $message;
+        });
+
+        $this->setStdout($transport, $this->stream(json_encode(['text' => str_repeat('a', 64)], \JSON_THROW_ON_ERROR)."\n"));
+        $this->invokeProcessInput($transport);
+
+        $this->assertSame([], $messages);
+        $this->assertSame('', $this->readPrivate($transport, 'inputBuffer'));
+        $this->assertInstanceOf(Error::class, $state->consumeResponse(1));
+    }
+
+    public function testNotificationsReadWithTheResponseRespectTheFrameCap(): void
+    {
+        $messages = [];
+        $client = Client::builder()
+            ->setProtocolVersion(ProtocolVersion::V2025_11_25)
+            ->setInitTimeout(5)
+            ->setRequestTimeout(5)
+            ->setMaxRetries(0)
+            ->addNotificationHandler(new LoggingNotificationHandler(static function (LoggingMessageNotification $notification) use (&$messages): void {
+                $messages[] = $notification->data;
+            }))
+            ->build();
+        $server = <<<'PHP'
+            while (false !== ($line = fgets(STDIN))) {
+                $request = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                if ('initialize' === $request['method']) {
+                    $result = ['protocolVersion' => '2025-11-25', 'capabilities' => ['tools' => new stdClass(), 'logging' => new stdClass()], 'serverInfo' => ['name' => 'test', 'version' => '1.0']];
+                    fwrite(STDOUT, json_encode(['jsonrpc' => '2.0', 'id' => $request['id'], 'result' => $result])."\n");
+                } elseif ('tools/list' === $request['method']) {
+                    $log = json_encode(['jsonrpc' => '2.0', 'method' => 'notifications/message', 'params' => ['level' => 'info', 'data' => str_repeat('a', 300)]])."\n";
+                    fwrite(STDOUT, $log.$log.json_encode(['jsonrpc' => '2.0', 'id' => $request['id'], 'result' => ['tools' => []]])."\n");
+                }
+                fflush(STDOUT);
+            }
+            PHP;
+
+        try {
+            $client->connect(new StdioTransport(command: \PHP_BINARY, args: ['-r', $server], maxBufferSize: 512));
+
+            $this->assertSame([], $client->listTools()->tools);
+            $this->assertSame([str_repeat('a', 300), str_repeat('a', 300)], $messages);
+        } finally {
+            $client->disconnect();
+        }
     }
 
     #[TestDox('a server closing its output fails what is pending as answers, so nothing is left to time out later')]
