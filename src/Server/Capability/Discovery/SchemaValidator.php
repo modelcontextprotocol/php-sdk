@@ -134,8 +134,13 @@ class SchemaValidator
                 return $obj;
             }
 
-            // It's a list (sequential array), convert items recursively
-            return array_map([$this, 'convertDataForValidator'], $data);
+            foreach ($data as $value) {
+                if (\is_array($value) || $value instanceof \stdClass) {
+                    return array_map([$this, 'convertDataForValidator'], $data);
+                }
+            }
+
+            return $data;
         } elseif (\is_object($data) && $data instanceof \stdClass) {
             // Deep copy/convert stdClass objects as well
             $obj = new \stdClass();
