@@ -11,11 +11,14 @@
 
 namespace Mcp\Tests\Unit\Server\Handler\Request;
 
+use Mcp\Schema\Extension\Groups\Group;
+use Mcp\Schema\Extension\Groups\Groups;
 use Mcp\Schema\Request\ListToolsRequest;
 use Mcp\Schema\Result\ListToolsResult;
 use Mcp\Schema\Tool;
 use Mcp\Server\Capability\Registry;
 use Mcp\Server\Exception\InvalidCursorException;
+use Mcp\Server\Extension\Groups\GroupRegistry;
 use Mcp\Server\Handler\Request\ListToolsHandler;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\Session;
@@ -282,6 +285,43 @@ class ListToolsHandlerTest extends TestCase
         $this->assertCount(7, $largeResult->tools);
         $this->assertNotNull($smallResult->nextCursor);
         $this->assertNotNull($largeResult->nextCursor);
+    }
+
+    #[TestDox('Hides scoped tools from a handshake-era client that declared the groups extension, paging over the rest')]
+    public function testHidesScopedToolsFromAGroupsClient(): void
+    {
+        $this->addToolsToRegistry(6);
+        $groups = new GroupRegistry();
+        $groups->addGroup(new Group('scoped', 'Scoped tools.'));
+        $groups->scopeTool('tool_0', ['scoped']);
+        $groups->scopeTool('tool_2', ['scoped']);
+        $handler = new ListToolsHandler($this->registry, pageSize: 3, groups: $groups);
+        $this->session->set('client_capabilities', ['extensions' => [Groups::EXTENSION_ID => []]]);
+
+        $first = $handler->handle($this->createListToolsRequest(), $this->session)->result;
+        $this->assertInstanceOf(ListToolsResult::class, $first);
+        $this->assertSame(['tool_1', 'tool_3', 'tool_4'], array_map(static fn (Tool $tool): string => $tool->name, $first->tools));
+        $this->assertNotNull($first->nextCursor);
+
+        $second = $handler->handle($this->createListToolsRequest($first->nextCursor), $this->session)->result;
+        $this->assertInstanceOf(ListToolsResult::class, $second);
+        $this->assertSame(['tool_5'], array_map(static fn (Tool $tool): string => $tool->name, $second->tools));
+        $this->assertNull($second->nextCursor);
+    }
+
+    #[TestDox('Lists scoped tools at top level for a client that did not declare the groups extension')]
+    public function testFlattensScopedToolsForOtherClients(): void
+    {
+        $this->addToolsToRegistry(2);
+        $groups = new GroupRegistry();
+        $groups->addGroup(new Group('scoped', 'Scoped tools.'));
+        $groups->scopeTool('tool_0', ['scoped']);
+        $handler = new ListToolsHandler($this->registry, pageSize: 3, groups: $groups);
+        $this->session->set('client_capabilities', ['extensions' => []]);
+
+        $result = $handler->handle($this->createListToolsRequest(), $this->session)->result;
+        $this->assertInstanceOf(ListToolsResult::class, $result);
+        $this->assertSame(['tool_0', 'tool_1'], array_map(static fn (Tool $tool): string => $tool->name, $result->tools));
     }
 
     private function addToolsToRegistry(int $count): void

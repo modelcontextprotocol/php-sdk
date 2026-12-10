@@ -12,6 +12,8 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* Add the draft groups extension (`io.modelcontextprotocol/groups`): `Builder::addGroup()` declares a group and enables the extension, and the `groups` argument of `Builder::addTool()` and `#[McpTool]` scopes a tool to groups. `groups/list` and `groups/get` answer with the `CachePolicy` hints of their method. A client that negotiated the extension no longer sees scoped tools in `tools/list`; any other client still does, and `tools/call` runs them for everyone. `RegistryInterface` is unchanged, so a custom registry serves groups as well.
+* Discovery results cached by `CachedDiscoverer` are discarded once, as their format changed.
 
 0.10.0
 ------

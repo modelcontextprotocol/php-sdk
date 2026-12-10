@@ -28,6 +28,8 @@ class McpTool
      * @param ?Icon[]               $icons        Optional list of icon URLs representing the tool
      * @param ?array<string, mixed> $meta         Optional metadata
      * @param array<string, mixed>  $outputSchema Optional JSON Schema object for defining the expected output structure
+     * @param list<string>          $groups       Groups scoping the tool (io.modelcontextprotocol/groups): it leaves
+     *                                            `tools/list` for clients that fetch it with `groups/get`
      */
     public function __construct(
         public ?string $name = null,
@@ -37,6 +39,7 @@ class McpTool
         public ?array $icons = null,
         public ?array $meta = null,
         public ?array $outputSchema = null,
+        public array $groups = [],
     ) {
     }
 }

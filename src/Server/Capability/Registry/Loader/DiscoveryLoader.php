@@ -14,6 +14,7 @@ namespace Mcp\Server\Capability\Registry\Loader;
 use Mcp\Server\Capability\Discovery\DiscovererInterface;
 use Mcp\Server\Capability\Discovery\DiscoveryState;
 use Mcp\Server\Capability\RegistryInterface;
+use Mcp\Server\Extension\Groups\GroupRegistry;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -38,6 +39,7 @@ final class DiscoveryLoader implements LoaderInterface
         private DiscovererInterface $discoverer,
         private array $namePatterns = DiscovererInterface::DEFAULT_NAME_PATERNS,
         private LoggerInterface $logger = new NullLogger(),
+        private ?GroupRegistry $groups = null,
     ) {
         $this->owned = new DiscoveryState();
     }
@@ -58,6 +60,7 @@ final class DiscoveryLoader implements LoaderInterface
     {
         foreach ($obsolete->getTools() as $name => $owned) {
             if ($registry->hasTool($name) && $registry->getTool($name) === $owned) {
+                $this->groups?->scopeTool($name, []);
                 $registry->unregisterTool($name);
             }
         }
@@ -89,6 +92,7 @@ final class DiscoveryLoader implements LoaderInterface
             if (!$this->mayWriteTool($registry, $name)) {
                 continue;
             }
+            $this->groups?->scopeTool($name, $discovered->getToolGroups()[$name] ?? []);
             $tools[$name] = $registry->registerTool($reference->tool, $reference->handler);
         }
 
