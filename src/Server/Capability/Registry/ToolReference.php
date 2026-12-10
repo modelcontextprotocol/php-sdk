@@ -104,7 +104,7 @@ class ToolReference extends ElementReference
         if (\is_object($toolExecutionResult) && !($toolExecutionResult instanceof Content)) {
             $jsonResult = json_encode(
                 $toolExecutionResult,
-                \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE
+                \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE
             );
 
             $decoded = $this->objectsToArrays(json_decode(
