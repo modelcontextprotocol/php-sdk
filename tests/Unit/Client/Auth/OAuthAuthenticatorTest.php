@@ -805,7 +805,8 @@ final class OAuthAuthenticatorTest extends TestCase
         $authenticator = $this->authenticator($server, storage: $storage);
         $authenticator->finishAuthorization($callback);
 
-        $this->assertSame('registered-client', $server->token['client_id'] ?? null);
+        $this->assertSame('registered-client', $server->tokenClientId);
+        $this->assertArrayNotHasKey('client_id', $server->token);
         $this->assertSame('newer-client', $storage->getClientRegistration('https://auth.example.com')?->clientId);
     }
 
@@ -1282,7 +1283,8 @@ final class OAuthAuthenticatorTest extends TestCase
         $authenticator->handleChallenge($this->request(), $server->challenge());
 
         $this->assertContains('https://auth.example.com/register', $server->requested);
-        $this->assertSame('registered-client', $server->token['client_id'] ?? null);
+        $this->assertSame('registered-client', $server->tokenClientId);
+        $this->assertArrayNotHasKey('client_id', $server->token);
         $this->assertSame('authorization_code', $server->token['grant_type'] ?? null);
         $this->assertSame('registered-client', $storage->getClientRegistration('https://auth.example.com')?->clientId);
         $this->assertSame('Bearer access-token-1', $authenticator->authenticate($this->request())->getHeaderLine('Authorization'));
@@ -1309,7 +1311,8 @@ final class OAuthAuthenticatorTest extends TestCase
 
         $authenticator->handleChallenge($this->request(), $server->challenge());
 
-        $this->assertSame('registered-client', $server->token['client_id'] ?? null);
+        $this->assertSame('registered-client', $server->tokenClientId);
+        $this->assertArrayNotHasKey('client_id', $server->token);
     }
 
     #[TestDox('an unknown client on a refresh keeps the client another worker registered meanwhile')]
@@ -2728,6 +2731,8 @@ final class FakeOAuthServer implements ClientInterface
     /** @var array<string, string> */
     public array $token = [];
 
+    public ?string $tokenClientId = null;
+
     /** @var string[] */
     public array $otherAuthorizationServers = [];
 
@@ -2822,7 +2827,7 @@ final class FakeOAuthServer implements ClientInterface
             ]),
 
             'https://auth.example.com/register' => $this->register((string) $request->getBody()),
-            'https://auth.example.com/token' => $this->issueToken($form),
+            'https://auth.example.com/token' => $this->issueToken($form, $request->getHeaderLine('Authorization')),
             'https://idp.example.com/token' => $this->exchangeToken($form),
 
             default => new Response(404),
@@ -2870,7 +2875,7 @@ final class FakeOAuthServer implements ClientInterface
     /**
      * @param array<string, string> $form
      */
-    private function issueToken(array $form): ResponseInterface
+    private function issueToken(array $form, string $authorization): ResponseInterface
     {
         $flat = [];
 
@@ -2880,9 +2885,16 @@ final class FakeOAuthServer implements ClientInterface
             }
         }
         $this->token = $flat;
+        $this->tokenClientId = $form['client_id'] ?? null;
+
+        if (str_starts_with($authorization, 'Basic ')) {
+            $credentials = (string) base64_decode(substr($authorization, 6), true);
+            $this->tokenClientId = rawurldecode(explode(':', $credentials, 2)[0]);
+        }
+
         $scope = $this->authorization['scope'] ?? '';
 
-        if (null !== $this->unknownClient && $this->unknownClient === ($form['client_id'] ?? null)) {
+        if (null !== $this->unknownClient && $this->unknownClient === $this->tokenClientId) {
             return self::json(['error' => 'invalid_client'], 401);
         }
 
