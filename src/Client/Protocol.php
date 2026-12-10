@@ -159,6 +159,11 @@ class Protocol
         $transport->onInitialize(fn () => $this->initialize($config));
         $transport->onMessage($this->processMessage(...));
         $transport->onError(fn (\Throwable $e) => $this->logger->error('Transport error', ['exception' => $e]));
+        $transport->onClose(function () use ($transport): void {
+            if ($transport === $this->transport) {
+                $this->state->setInitialized(false);
+            }
+        });
 
         if ($transport instanceof HeaderAwareTransportInterface) {
             $transport->onHeaders($this->headersFor(...));

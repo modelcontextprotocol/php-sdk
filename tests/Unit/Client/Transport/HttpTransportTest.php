@@ -1023,6 +1023,55 @@ final class HttpTransportTest extends TestCase
         ))));
     }
 
+    /** @return iterable<string, array{ProtocolVersion}> */
+    public static function closedTransportVersions(): iterable
+    {
+        yield 'handshake' => [ProtocolVersion::V2025_11_25];
+        yield 'modern' => [ProtocolVersion::V2026_07_28];
+    }
+
+    #[DataProvider('closedTransportVersions')]
+    public function testClosingTheTransportRequiresTheClientToReconnect(ProtocolVersion $version): void
+    {
+        $httpClient = new RecordingHttpClient(static function (array $message): ResponseInterface {
+            if (!isset($message['id'])) {
+                return new Response(204);
+            }
+
+            $result = match ($message['method']) {
+                'initialize' => ['protocolVersion' => ProtocolVersion::V2025_11_25->value, 'capabilities' => ['tools' => []], 'serverInfo' => ['name' => 'test-server', 'version' => '1']],
+                'server/discover' => ['resultType' => 'complete', 'supportedVersions' => [ProtocolVersion::V2026_07_28->value], 'capabilities' => ['tools' => []], 'serverInfo' => ['name' => 'test-server', 'version' => '1']],
+                default => ['resultType' => 'complete', 'content' => []],
+            };
+            $headers = ['Content-Type' => 'application/json'];
+            if ('initialize' === $message['method']) {
+                $headers['Mcp-Session-Id'] = 'session';
+            }
+
+            return new Response(200, $headers, json_encode(['jsonrpc' => '2.0', 'id' => $message['id'], 'result' => $result], \JSON_THROW_ON_ERROR));
+        });
+        $transport = new HttpTransport('http://localhost/mcp', [], $httpClient, $this->factory, $this->factory);
+        $client = Client::builder()->setProtocolVersion($version)->build();
+        $client->connect($transport);
+
+        $transport->close();
+
+        $this->assertFalse($client->isConnected());
+        $requestsAfterClose = \count($httpClient->requests);
+        try {
+            $client->callTool('must-not-run');
+            $this->fail('A closed transport must require reconnecting before another call.');
+        } catch (ConnectionException $e) {
+            $this->assertSame('Client is not connected. Call connect() first.', $e->getMessage());
+        }
+        $this->assertCount($requestsAfterClose, $httpClient->requests);
+
+        $client->connect($transport);
+        $client->callTool('after-reconnect');
+        $this->assertTrue($client->isConnected());
+        $client->disconnect();
+    }
+
     #[TestDox('a session ID is ignored on 2026-07-28, so nothing carries it and close sends no DELETE')]
     public function testModernResponseDoesNotSetASessionId(): void
     {
