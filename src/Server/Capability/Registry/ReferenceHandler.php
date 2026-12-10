@@ -121,6 +121,7 @@ final class ReferenceHandler implements ReferenceHandlerInterface
         foreach ($reflection->getParameters() as $parameter) {
             $paramName = $parameter->getName();
             $paramPosition = $parameter->getPosition();
+            $type = $parameter->getType();
 
             if ($parameter->isVariadic()) {
                 // Each element is cast individually below; a non-array value is
@@ -135,7 +136,7 @@ final class ReferenceHandler implements ReferenceHandlerInterface
                 }
                 foreach ($values as $index => $value) {
                     try {
-                        $finalArgs[] = $this->castArgumentType($value, $parameter);
+                        $finalArgs[] = $this->castArgumentType($value, $type);
                     } catch (InvalidArgumentException $e) {
                         throw RegistryException::invalidParams(\sprintf('Parameter `%s[%d]`: %s', $paramName, $index, $e->getMessage()), $e);
                     } catch (\Throwable $e) {
@@ -146,7 +147,6 @@ final class ReferenceHandler implements ReferenceHandlerInterface
             }
 
             // Check if parameter is a special injectable type
-            $type = $parameter->getType();
             if ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) {
                 $injected = InjectableParameters::resolve($type->getName(), $arguments);
                 if (null !== $injected) {
@@ -158,7 +158,7 @@ final class ReferenceHandler implements ReferenceHandlerInterface
             if (isset($arguments[$paramName]) || (\array_key_exists($paramName, $arguments) && $parameter->allowsNull())) {
                 $argument = $arguments[$paramName];
                 try {
-                    $finalArgs[$paramPosition] = $this->castArgumentType($argument, $parameter);
+                    $finalArgs[$paramPosition] = $this->castArgumentType($argument, $type);
                 } catch (InvalidArgumentException $e) {
                     throw RegistryException::invalidParams(\sprintf('Parameter `%s`: %s', $paramName, $e->getMessage()), $e);
                 } catch (\Throwable $e) {
@@ -205,14 +205,12 @@ final class ReferenceHandler implements ReferenceHandlerInterface
     }
 
     /**
-     * Attempts type casting based on ReflectionParameter type hints.
+     * Attempts type casting based on the parameter type.
      *
      * @throws InvalidArgumentException if casting is impossible for the required type
      */
-    private function castArgumentType(mixed $argument, \ReflectionParameter $parameter): mixed
+    private function castArgumentType(mixed $argument, ?\ReflectionType $type): mixed
     {
-        $type = $parameter->getType();
-
         if (null === $argument) {
             if ($type && $type->allowsNull()) {
                 return null;
@@ -229,7 +227,7 @@ final class ReferenceHandler implements ReferenceHandlerInterface
 
         $typeName = $type->getName();
 
-        if (enum_exists($typeName)) {
+        if (!$type->isBuiltin() && enum_exists($typeName)) {
             if (\is_object($argument) && $argument instanceof $typeName) {
                 return $argument;
             }
