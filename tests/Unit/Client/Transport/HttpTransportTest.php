@@ -686,6 +686,25 @@ final class HttpTransportTest extends TestCase
         $this->assertSame('2025-11-25', $request->getHeaderLine('MCP-Protocol-Version'));
     }
 
+    public function testResumesStreamsWithLeadingByteOrderMarks(): void
+    {
+        $answer = '{"jsonrpc":"2.0","id":7,"result":{"ok":true}}';
+        $httpClient = RecordingHttpClient::queued([
+            new Response(200, ['Content-Type' => 'text/event-stream'], "\xEF\xBB\xBFid: 0\nretry: 0\ndata:\n\n"),
+            new Response(200, ['Content-Type' => 'text/event-stream'], "\xEF\xBB\xBFdata: {$answer}\n\n"),
+        ]);
+        $transport = $this->createTransport(httpClient: $httpClient, clock: new SteppingClock());
+
+        $messages = [];
+        $result = $this->runRequest($transport, 7, messages: $messages);
+
+        $this->assertInstanceOf(JsonRpcResponse::class, $result);
+        $this->assertSame([$answer], $messages);
+        $this->assertCount(2, $httpClient->requests);
+        $this->assertSame('GET', $httpClient->requests[1]->getMethod());
+        $this->assertSame('0', $httpClient->requests[1]->getHeaderLine('Last-Event-ID'));
+    }
+
     #[TestDox('fallback reconnect delays double, cap at ten seconds, and stop after five attempts')]
     public function testReconnectBackoffAndAttemptLimit(): void
     {
