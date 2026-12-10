@@ -72,6 +72,7 @@ final class HttpTransportTest extends TestCase
         yield 'with an id field' => ["id: 1\r\nevent: message\r\ndata: %s\r\n\r\n"];
         yield 'no trailing blank line' => ["event: message\ndata: %s\n"];
         yield 'preceded by a comment' => [": ping\n\nevent: message\ndata: %s\n\n"];
+        yield 'preceded by a byte order mark' => ["\xEF\xBB\xBFdata: %s\n\n"];
     }
 
     #[DataProvider('frameProvider')]
