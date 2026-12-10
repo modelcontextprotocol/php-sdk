@@ -262,8 +262,8 @@ class StdioTransport extends BaseTransport implements StatelessAwareTransportInt
      */
     private function route(string $message): void
     {
-        $classification = $this->classifier->classify('POST', $message);
         $decoded = json_decode($message, true);
+        $classification = $this->classifier->classifyDecodedPost($message, $decoded);
 
         if ($classification->isRejected()) {
             \assert(null !== $classification->error);
