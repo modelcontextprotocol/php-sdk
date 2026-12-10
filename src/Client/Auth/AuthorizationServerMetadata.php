@@ -193,6 +193,28 @@ final class AuthorizationServerMetadata implements \JsonSerializable
      */
     private static function strings(mixed $value): array
     {
-        return \is_array($value) ? array_values(array_filter($value, 'is_string')) : [];
+        if (!\is_array($value)) {
+            return [];
+        }
+
+        if (array_is_list($value)) {
+            foreach ($value as $item) {
+                if (!\is_string($item)) {
+                    return array_values(array_filter($value, 'is_string'));
+                }
+            }
+
+            /** @var list<string> $value */
+            return $value;
+        }
+
+        $strings = [];
+        foreach ($value as $item) {
+            if (\is_string($item)) {
+                $strings[] = $item;
+            }
+        }
+
+        return $strings;
     }
 }
