@@ -46,13 +46,21 @@ final class NotificationFilter
     {
         $notifications ??= [];
 
-        $uris = $notifications['resourceSubscriptions'] ?? [];
+        $uris = $notifications['resourceSubscriptions'] ?? null;
+        $subscriptions = [];
+        if (\is_array($uris)) {
+            foreach ($uris as $uri) {
+                if (\is_string($uri)) {
+                    $subscriptions[] = $uri;
+                }
+            }
+        }
 
         return new self(
             true === ($notifications['toolsListChanged'] ?? false),
             true === ($notifications['promptsListChanged'] ?? false),
             true === ($notifications['resourcesListChanged'] ?? false),
-            \is_array($uris) ? array_values(array_filter($uris, \is_string(...))) : [],
+            $subscriptions,
         );
     }
 
