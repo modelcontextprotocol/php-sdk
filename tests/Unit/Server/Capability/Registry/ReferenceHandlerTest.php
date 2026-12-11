@@ -671,6 +671,56 @@ final class ReferenceHandlerTest extends TestCase
         }
     }
 
+    public function testHandleAsksTheContainerForAClassWithConstructorDependenciesWhenHasIsFalse(): void
+    {
+        // Autowiring containers (Laravel, compiled Symfony) answer has() with false for classes
+        // they were never told about, but get() still builds them.
+        $container = $this->createMock(ContainerInterface::class);
+        $container->method('has')->willReturn(false);
+        $container->expects($this->once())
+            ->method('get')
+            ->with(DependentHandlerFixture::class)
+            ->willReturn(new DependentHandlerFixture(new ArrayHandlerFixture()));
+
+        $result = (new ReferenceHandler($container))->handle(new ElementReference([DependentHandlerFixture::class, 'greet']), [
+            '_session' => $this->createMock(SessionInterface::class),
+            'who' => 'container',
+        ]);
+
+        $this->assertSame('hi container', $result);
+    }
+
+    public function testHandleAsksTheContainerForAnInvokableClassWithConstructorDependenciesWhenHasIsFalse(): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->method('has')->willReturn(false);
+        $container->expects($this->once())
+            ->method('get')
+            ->with(DependentInvokableHandlerFixture::class)
+            ->willReturn(new DependentInvokableHandlerFixture(new ArrayHandlerFixture()));
+
+        $result = (new ReferenceHandler($container))->handle(new ElementReference(DependentInvokableHandlerFixture::class), [
+            '_session' => $this->createMock(SessionInterface::class),
+            'who' => 'invokable',
+        ]);
+
+        $this->assertSame('hi invokable', $result);
+    }
+
+    public function testHandleStillInstantiatesAClassWithoutConstructorArgumentsWhenHasIsFalse(): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->method('has')->willReturn(false);
+        $container->expects($this->never())->method('get');
+
+        $result = (new ReferenceHandler($container))->handle(new ElementReference([ArrayHandlerFixture::class, 'greet']), [
+            '_session' => $this->createMock(SessionInterface::class),
+            'who' => 'new',
+        ]);
+
+        $this->assertSame('hi new', $result);
+    }
+
     public function testHandleRefusesClassWithoutInvokeMethod(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -704,5 +754,29 @@ class InvokableHandlerFixture
     public function __invoke(string $who): string
     {
         return 'hi '.$who;
+    }
+}
+
+class DependentHandlerFixture
+{
+    public function __construct(private readonly ArrayHandlerFixture $inner)
+    {
+    }
+
+    public function greet(string $who): string
+    {
+        return $this->inner->greet($who);
+    }
+}
+
+class DependentInvokableHandlerFixture
+{
+    public function __construct(private readonly ArrayHandlerFixture $inner)
+    {
+    }
+
+    public function __invoke(string $who): string
+    {
+        return $this->inner->greet($who);
     }
 }

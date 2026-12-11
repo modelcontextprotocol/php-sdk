@@ -102,11 +102,27 @@ final class ReferenceHandler implements ReferenceHandlerInterface
 
     private function getClassInstance(string $className): object
     {
-        if (null !== $this->container && $this->container->has($className)) {
+        if (null !== $this->container && ($this->container->has($className) || self::hasRequiredConstructorParameters($className))) {
             return $this->container->get($className);
         }
 
         return new $className();
+    }
+
+    /**
+     * Autowiring containers such as Laravel's or a compiled Symfony container answer has() with false
+     * for classes they were never told about, but get() still builds them. Calling `new` on a class
+     * whose constructor needs arguments can only fail, so ask the container in that case.
+     */
+    private static function hasRequiredConstructorParameters(string $className): bool
+    {
+        if (!class_exists($className)) {
+            return false;
+        }
+
+        $constructor = (new \ReflectionClass($className))->getConstructor();
+
+        return null !== $constructor && $constructor->getNumberOfRequiredParameters() > 0;
     }
 
     /**
