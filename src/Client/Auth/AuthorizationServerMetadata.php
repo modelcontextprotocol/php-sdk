@@ -204,7 +204,7 @@ final class AuthorizationServerMetadata implements \JsonSerializable
                 }
             }
 
-            /** @var list<string> $value */
+            /* @var list<string> $value */
             return $value;
         }
 
