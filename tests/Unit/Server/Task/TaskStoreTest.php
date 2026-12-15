@@ -11,6 +11,8 @@
 
 namespace Mcp\Tests\Unit\Server\Task;
 
+use Composer\InstalledVersions;
+use Composer\Semver\VersionParser;
 use Mcp\Schema\Extension\Tasks\Task;
 use Mcp\Schema\Extension\Tasks\TaskStatus;
 use Mcp\Schema\JsonRpc\Error;
@@ -34,7 +36,17 @@ class TaskStoreTest extends TestCase
     public static function stores(): iterable
     {
         yield 'in memory' => [new InMemoryTaskStore()];
+
+        if (!self::psr16CacheIsUsable()) {
+            return;
+        }
+
         yield 'psr-16' => [new Psr16TaskStore(new Psr16Cache(new ArrayAdapter()))];
+    }
+
+    private static function psr16CacheIsUsable(): bool
+    {
+        return !(InstalledVersions::satisfies(new VersionParser(), 'symfony/cache', '<6.0') && InstalledVersions::satisfies(new VersionParser(), 'psr/simple-cache', '^3.0'));
     }
 
     /**
@@ -112,6 +124,10 @@ class TaskStoreTest extends TestCase
     #[TestDox('an unreadable stored payload reads as absent rather than throwing')]
     public function testCorruptPayloadIsDropped(): void
     {
+        if (!self::psr16CacheIsUsable()) {
+            $this->markTestSkipped('The Psr16Cache of symfony/cache 5.4 does not support psr/simple-cache 3.');
+        }
+
         $cache = new Psr16Cache(new ArrayAdapter());
         $cache->set('mcp.tasks.t-9', 'not json at all');
 
