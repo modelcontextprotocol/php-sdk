@@ -8,6 +8,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* Fix the error for an "initialize" request with a session ID missing the request id.
 
 0.10.0
 ------
