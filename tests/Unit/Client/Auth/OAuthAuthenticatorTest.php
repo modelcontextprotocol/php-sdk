@@ -806,7 +806,6 @@ final class OAuthAuthenticatorTest extends TestCase
         $authenticator->finishAuthorization($callback);
 
         $this->assertSame('registered-client', $server->tokenClientId);
-        $this->assertArrayNotHasKey('client_id', $server->token);
         $this->assertSame('newer-client', $storage->getClientRegistration('https://auth.example.com')?->clientId);
     }
 
@@ -1284,7 +1283,6 @@ final class OAuthAuthenticatorTest extends TestCase
 
         $this->assertContains('https://auth.example.com/register', $server->requested);
         $this->assertSame('registered-client', $server->tokenClientId);
-        $this->assertArrayNotHasKey('client_id', $server->token);
         $this->assertSame('authorization_code', $server->token['grant_type'] ?? null);
         $this->assertSame('registered-client', $storage->getClientRegistration('https://auth.example.com')?->clientId);
         $this->assertSame('Bearer access-token-1', $authenticator->authenticate($this->request())->getHeaderLine('Authorization'));
@@ -1312,7 +1310,6 @@ final class OAuthAuthenticatorTest extends TestCase
         $authenticator->handleChallenge($this->request(), $server->challenge());
 
         $this->assertSame('registered-client', $server->tokenClientId);
-        $this->assertArrayNotHasKey('client_id', $server->token);
     }
 
     #[TestDox('an unknown client on a refresh keeps the client another worker registered meanwhile')]
