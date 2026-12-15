@@ -17,6 +17,7 @@ use Mcp\Server\Server;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Mcp\Tests\Unit\Server\Session\Fixture\RejectingWriteSessionStore;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -37,9 +38,20 @@ final class SessionWriteFailureTest extends TestCase
             ->build();
     }
 
-    public function testInitializeIsRefusedWhenTheSessionStoreRejectsTheWrite(): void
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideSaveFailures(): iterable
+    {
+        yield 'store throws' => [true];
+        yield 'store reports false' => [false];
+    }
+
+    #[DataProvider('provideSaveFailures')]
+    public function testInitializeIsRefusedWhenTheSessionStoreRejectsTheWrite(bool $throws): void
     {
         $this->store->rejectWrites = true;
+        $this->store->throwOnWrite = $throws;
 
         $response = $this->serve($this->request($this->initializeRequest()));
 
@@ -55,7 +67,7 @@ final class SessionWriteFailureTest extends TestCase
     public function testInitializeSucceedsOnceTheSessionStoreAcceptsWritesAgain(): void
     {
         $this->store->rejectWrites = true;
-        $this->assertSame(503, $this->serve($this->request($this->initializeRequest()))->getStatusCode());
+        $this->serve($this->request($this->initializeRequest()));
 
         $this->store->rejectWrites = false;
         $response = $this->serve($this->request($this->initializeRequest()));

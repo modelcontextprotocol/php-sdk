@@ -364,9 +364,11 @@ class Protocol
             $saved = $session->save();
         } catch (\Throwable $e) {
             // The responses already reached the transport: an error for the same requests would contradict them.
+            // An initialize over HTTP is the exception below: the transport has not flushed yet, so the 503 replaces the success.
             $this->logger->error(\sprintf('Failed to save session: %s', $e->getMessage()), ['exception' => $e]);
         }
 
+        // Streamable HTTP buffers the handler response, and a response sent with its own status replaces it.
         if (!$saved && $message instanceof InitializeRequest && $transport instanceof StreamableHttpTransport) {
             $this->refuseUnsavedHandshake($transport, $session, $message);
         }

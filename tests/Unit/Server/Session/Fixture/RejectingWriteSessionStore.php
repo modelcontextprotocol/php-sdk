@@ -20,9 +20,14 @@ use Symfony\Component\Uid\Uuid;
 final class RejectingWriteSessionStore extends InMemorySessionStore
 {
     public bool $rejectWrites = false;
+    public bool $throwOnWrite = false;
 
     public function write(Uuid $id, string $data): bool
     {
+        if ($this->rejectWrites && $this->throwOnWrite) {
+            throw new \RuntimeException('storage is gone');
+        }
+
         if ($this->rejectWrites) {
             return false;
         }
