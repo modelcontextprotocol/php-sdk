@@ -673,8 +673,6 @@ final class ReferenceHandlerTest extends TestCase
 
     public function testHandleAsksTheContainerForAClassWithConstructorDependenciesWhenHasIsFalse(): void
     {
-        // Autowiring containers (Laravel, compiled Symfony) answer has() with false for classes
-        // they were never told about, but get() still builds them.
         $container = $this->createMock(ContainerInterface::class);
         $container->method('has')->willReturn(false);
         $container->expects($this->once())

@@ -74,7 +74,7 @@ final class CompletionCompleteHandler implements RequestHandlerInterface
                 if (!class_exists($provider)) {
                     return Error::forInternalError('Invalid completion provider', $request->getId());
                 }
-                $provider = null !== $this->container && ($this->container->has($provider) || self::hasRequiredConstructorParameters($provider))
+                $provider = null !== $this->container && ($this->container->has($provider) || (new \ReflectionClass($provider))->getConstructor()?->getNumberOfRequiredParameters() > 0)
                     ? $this->container->get($provider)
                     : new $provider();
             }
@@ -110,19 +110,5 @@ final class CompletionCompleteHandler implements RequestHandlerInterface
         $reference = $this->registry->getResource($uri);
 
         return $reference instanceof ResourceTemplateReference ? $reference->completionProviders : [];
-    }
-
-    /**
-     * See ReferenceHandler: autowiring containers can build a class whose has() is false.
-     */
-    private static function hasRequiredConstructorParameters(string $className): bool
-    {
-        if (!class_exists($className)) {
-            return false;
-        }
-
-        $constructor = (new \ReflectionClass($className))->getConstructor();
-
-        return null !== $constructor && $constructor->getNumberOfRequiredParameters() > 0;
     }
 }
