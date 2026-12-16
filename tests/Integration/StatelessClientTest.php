@@ -135,13 +135,14 @@ class StatelessClientTest extends TestCase
 
         $client = $this->connect(elicitation: true, httpClient: $httpClient);
 
-        $pending = $client->callToolRound('greet');
+        $pending = $client->callToolRound('greet', [], static function (): void {});
 
         $this->assertInstanceOf(InputRequiredResult::class, $pending, 'Received '.get_debug_type($pending).' instead of being able to defer the tool call.');
         $this->assertInstanceOf(ElicitRequest::class, $pending->inputRequests['who']);
         $this->assertSame('What name should the greeting use?', $pending->inputRequests['who']->message);
         $this->assertNotNull($pending->requestState);
         $this->assertCount(1, $calls);
+        $this->assertObjectHasProperty('progressToken', $calls[0]->params->_meta);
         $this->assertObjectNotHasProperty('inputResponses', $calls[0]->params);
         $this->assertObjectNotHasProperty('requestState', $calls[0]->params);
 

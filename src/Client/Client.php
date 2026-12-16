@@ -253,13 +253,13 @@ class Client
      * the answers keyed by input request ID, and the opaque state from the last result.
      *
      * @param array<string, mixed>                                                                                 $arguments
-     * @param array<array-key, ElicitResult|CreateSamplingMessageResult|ListRootsResult|array<string, mixed>>|null $inputResponses
      * @param (callable(float $progress, ?float $total, ?string $message): void)|null                              $onProgress
+     * @param array<array-key, ElicitResult|CreateSamplingMessageResult|ListRootsResult|array<string, mixed>>|null $inputResponses
      *
      * @throws RequestCancelledException|Exception\TimeoutException
      * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|RuntimeException
      */
-    public function callToolRound(string $name, array $arguments = [], ?array $inputResponses = null, ?string $requestState = null, ?callable $onProgress = null, ?CancellationTokenInterface $cancellation = null, ?float $timeoutSeconds = null): CallToolResult|InputRequiredResult
+    public function callToolRound(string $name, array $arguments = [], ?callable $onProgress = null, ?CancellationTokenInterface $cancellation = null, ?float $timeoutSeconds = null, ?array $inputResponses = null, ?string $requestState = null): CallToolResult|InputRequiredResult
     {
         $round = [];
         if (null !== $inputResponses) {

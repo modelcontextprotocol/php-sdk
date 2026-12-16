@@ -3,12 +3,47 @@
 The client can receive requests and notifications from the server when configured with appropriate handlers.
 
 On revision `2026-07-28`, a server can't send requests to the client. It returns elicitation, sampling
-and roots requests in an [`input_required` result](../handlers/input-required.md) instead, and the client
-answers them with the same request handlers. A default client uses this revision when the server speaks
-it.
+and roots requests in an [`input_required` result](../handlers/input-required.md) instead. By default,
+the client answers them with the same request handlers. A default client uses this revision when the
+server speaks it.
 
 A server that sends sampling or roots requests through its `ClientGateway` fails on this revision.
 To receive those requests, call `setProtocolVersion(ProtocolVersion::V2025_11_25)` on the client builder.
+
+## Deferring tool input
+
+Use `Client::callToolRound()` on revision `2026-07-28` or later to handle input yourself,
+for example when the user will answer in a separate request. Unlike `callTool()`, it does
+not invoke the registered request handlers. It returns either a completed `CallToolResult`
+or an `InputRequiredResult` containing the server's input requests, opaque `requestState`, or both.
+
+Save the original tool name and arguments, any pending requests you need to show the user,
+and the `requestState` if present. When ready, call the same tool with the same arguments.
+Key `inputResponses` by the server's IDs in `inputRequests` and pass back `requestState`
+unchanged. The server may ask again; repeat with the latest result until the tool completes.
+Still advertise the capabilities your application can answer, such as form elicitation.
+
+The stateless lifecycle example's `greet` tool asks for input under the ID `who`:
+
+```php
+use Mcp\Schema\Enum\ElicitAction;
+use Mcp\Schema\Result\ElicitResult;
+use Mcp\Schema\Result\InputRequiredResult;
+
+$name = 'greet';
+$arguments = [];
+$result = $client->callToolRound($name, $arguments);
+
+if ($result instanceof InputRequiredResult) {
+    // Persist the call and pending result if the answer will come later.
+    $result = $client->callToolRound(
+        $name,
+        $arguments,
+        inputResponses: ['who' => new ElicitResult(ElicitAction::Accept, ['name' => 'Grace'])],
+        requestState: $result->requestState,
+    );
+}
+```
 
 ## Elicitation (User Input Requests)
 

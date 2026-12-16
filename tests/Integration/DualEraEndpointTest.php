@@ -11,6 +11,7 @@
 
 namespace Mcp\Tests\Integration;
 
+use Mcp\Client\Exception\InvalidArgumentException;
 use Mcp\Schema\Enum\ProtocolVersion;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -92,6 +93,22 @@ final class DualEraEndpointTest extends DualEraExampleTestCase
         $this->assertSame('Hello, Ada!', self::text($client->callTool('greet', [])));
 
         $client->disconnect();
+    }
+
+    #[TestDox('rejects deferred tool input on a handshake-era connection')]
+    public function testCallToolRoundRequiresModernProtocol(): void
+    {
+        $client = $this->connect(ProtocolVersion::V2025_11_25);
+        $this->assertSame(ProtocolVersion::V2025_11_25, $client->getProtocolVersion());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Calling a tool one round at a time requires protocol revision 2026-07-28 or later.');
+
+        try {
+            $client->callToolRound('get_weather', ['city' => 'Munich']);
+        } finally {
+            $client->disconnect();
+        }
     }
 
     #[TestDox('both eras are served in turn without restarting anything')]

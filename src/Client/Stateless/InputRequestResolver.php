@@ -36,6 +36,8 @@ use Psr\Log\NullLogger;
  * @see https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr
  *
  * @author Christopher Hertel <mail@christopher-hertel.de>
+ *
+ * @internal
  */
 final class InputRequestResolver
 {
