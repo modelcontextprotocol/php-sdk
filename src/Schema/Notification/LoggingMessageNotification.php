@@ -58,9 +58,7 @@ class LoggingMessageNotification extends Notification
             throw new InvalidArgumentException('Invalid "logger" parameter for "notifications/message" notification.');
         }
 
-        $data = \is_string($params['data']) ? $params['data'] : json_encode($params['data']);
-
-        return new self($level, $data, $params['logger'] ?? null);
+        return new self($level, $params['data'], $params['logger'] ?? null);
     }
 
     protected function getParams(): ?array
