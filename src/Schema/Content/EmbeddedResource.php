@@ -146,7 +146,12 @@ class EmbeddedResource extends Content
 
     private static function isTextMimeTypeHeuristic(string $mimeType): bool
     {
-        return str_starts_with($mimeType, 'text/')
-            || \in_array(strtolower($mimeType), ['application/json', 'application/xml', 'application/javascript', 'application/yaml']);
+        $essence = strtolower(trim(explode(';', $mimeType, 2)[0]));
+
+        if (str_starts_with($essence, 'text/')) {
+            return true;
+        }
+
+        return \in_array($essence, ['application/json', 'application/xml', 'application/javascript', 'application/yaml']);
     }
 }
