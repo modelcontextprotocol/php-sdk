@@ -1134,7 +1134,7 @@ final class Builder
             : $this->eventDispatcher;
         $subscriptionManager = $this->subscriptionManager ?? new SessionSubscriptionManager($logger);
         $sessionManager = $this->sessionManager ?? new SessionManager(
-            $this->sessionStore ?? new InMemorySessionStore(),
+            $this->sessionStore ?? new InMemorySessionStore(ttl: $this->sessions ? 3600 : \PHP_INT_MAX),
             $logger,
             $this->gcProbability,
             $this->gcDivisor,

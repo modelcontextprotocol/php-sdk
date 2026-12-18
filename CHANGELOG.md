@@ -11,6 +11,9 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 ### Server
 
+* Without `setSession()`, stdio and custom transports keep sessions until the connection ends. Long-running custom transports should configure expiry if needed.
+* Echo the request ID when refusing an unknown or expired session.
+
 * Fix const validation errors always reporting the expected value as null.
 
 0.10.0
