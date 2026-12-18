@@ -128,7 +128,13 @@ final class OriginatingRequestBinder implements RequestStateBinderInterface
         }
 
         if (!$isMap && array_is_list($value)) {
-            return array_map(static fn (mixed $item): mixed => self::canonical($item), $value);
+            foreach ($value as $item) {
+                if (\is_array($item) || $item instanceof \stdClass) {
+                    return array_map(static fn (mixed $item): mixed => self::canonical($item), $value);
+                }
+            }
+
+            return $value;
         }
 
         ksort($value, \SORT_STRING);
