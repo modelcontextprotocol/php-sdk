@@ -69,6 +69,16 @@ final class InboundClassifier
             return EraClassification::legacy();
         }
 
+        return $this->classifyDecodedPost($body, $decoded, $headers);
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string, string> $headers
+     */
+    public function classifyDecodedPost(string $body, mixed $decoded, array $headers = []): EraClassification
+    {
         if (!\is_array($decoded)) {
             return EraClassification::legacy();
         }
