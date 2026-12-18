@@ -16,6 +16,7 @@ use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Tool;
+use Mcp\Server\Capability\Registry\CursorPaginator;
 use Mcp\Server\Capability\Registry\Loader\LoaderInterface;
 use Mcp\Server\Capability\Registry\PromptReference;
 use Mcp\Server\Capability\Registry\ResourceReference;
@@ -26,7 +27,6 @@ use Mcp\Server\Event\PromptListChangedEvent;
 use Mcp\Server\Event\ResourceListChangedEvent;
 use Mcp\Server\Event\ResourceTemplateListChangedEvent;
 use Mcp\Server\Event\ToolListChangedEvent;
-use Mcp\Server\Exception\InvalidCursorException;
 use Mcp\Server\Exception\PromptNotFoundException;
 use Mcp\Server\Exception\ResourceNotFoundException;
 use Mcp\Server\Exception\ToolNotFoundException;
@@ -259,12 +259,9 @@ final class Registry implements RegistryInterface
         $this->load();
 
         if (null !== $limit) {
-            $tools = [];
-            foreach ($this->paginateResults($this->tools, $limit, $cursor) as $toolReference) {
-                $tools[] = $toolReference->tool;
-            }
+            [$page, $nextCursor] = CursorPaginator::paginate($this->tools, $limit, $cursor);
 
-            return new Page($tools, $this->calculateNextCursor(\count($this->tools), $cursor, $limit));
+            return new Page(array_map(static fn (ToolReference $reference) => $reference->tool, $page), $nextCursor);
         }
 
         $tools = [];
@@ -297,12 +294,9 @@ final class Registry implements RegistryInterface
         $this->load();
 
         if (null !== $limit) {
-            $resources = [];
-            foreach ($this->paginateResults($this->resources, $limit, $cursor) as $resourceReference) {
-                $resources[] = $resourceReference->resource;
-            }
+            [$page, $nextCursor] = CursorPaginator::paginate($this->resources, $limit, $cursor);
 
-            return new Page($resources, $this->calculateNextCursor(\count($this->resources), $cursor, $limit));
+            return new Page(array_map(static fn (ResourceReference $reference) => $reference->resource, $page), $nextCursor);
         }
 
         $resources = [];
@@ -352,12 +346,9 @@ final class Registry implements RegistryInterface
         $this->load();
 
         if (null !== $limit) {
-            $templates = [];
-            foreach ($this->paginateResults($this->resourceTemplates, $limit, $cursor) as $templateReference) {
-                $templates[] = $templateReference->resourceTemplate;
-            }
+            [$page, $nextCursor] = CursorPaginator::paginate($this->resourceTemplates, $limit, $cursor);
 
-            return new Page($templates, $this->calculateNextCursor(\count($this->resourceTemplates), $cursor, $limit));
+            return new Page(array_map(static fn (ResourceTemplateReference $reference) => $reference->resourceTemplate, $page), $nextCursor);
         }
 
         $templates = [];
@@ -390,12 +381,9 @@ final class Registry implements RegistryInterface
         $this->load();
 
         if (null !== $limit) {
-            $prompts = [];
-            foreach ($this->paginateResults($this->prompts, $limit, $cursor) as $promptReference) {
-                $prompts[] = $promptReference->prompt;
-            }
+            [$page, $nextCursor] = CursorPaginator::paginate($this->prompts, $limit, $cursor);
 
-            return new Page($prompts, $this->calculateNextCursor(\count($this->prompts), $cursor, $limit));
+            return new Page(array_map(static fn (PromptReference $reference) => $reference->prompt, $page), $nextCursor);
         }
 
         $prompts = [];
@@ -423,66 +411,5 @@ final class Registry implements RegistryInterface
         }
 
         $this->eventDispatcher?->dispatch($event);
-    }
-
-    /**
-     * Calculate next cursor for pagination.
-     *
-     * @param int         $totalItems    Count of all items
-     * @param string|null $currentCursor Current cursor position
-     * @param int         $limit         Number requested/returned per page
-     */
-    private function calculateNextCursor(int $totalItems, ?string $currentCursor, int $limit): ?string
-    {
-        $currentOffset = 0;
-
-        if (null !== $currentCursor) {
-            $decodedCursor = base64_decode($currentCursor, true);
-            if (false !== $decodedCursor && is_numeric($decodedCursor)) {
-                $currentOffset = (int) $decodedCursor;
-            }
-        }
-
-        $nextOffset = $currentOffset + $limit;
-
-        if ($nextOffset < $totalItems) {
-            return base64_encode((string) $nextOffset);
-        }
-
-        return null;
-    }
-
-    /**
-     * Helper method to paginate results using cursor-based pagination.
-     *
-     * @template T
-     *
-     * @param array<int|string, T> $items  The full array of items to paginate
-     * @param int                  $limit  Maximum number of items to return
-     * @param string|null          $cursor Base64 encoded offset position
-     *
-     * @return list<T> Paginated results
-     *
-     * @throws InvalidCursorException When cursor is invalid (MCP error code -32602)
-     */
-    private function paginateResults(array $items, int $limit, ?string $cursor = null): array
-    {
-        $offset = 0;
-        if (null !== $cursor) {
-            $decodedCursor = base64_decode($cursor, true);
-
-            if (false === $decodedCursor || !is_numeric($decodedCursor)) {
-                throw new InvalidCursorException($cursor);
-            }
-
-            $offset = (int) $decodedCursor;
-
-            // Validate offset is within reasonable bounds
-            if ($offset < 0 || $offset > \count($items)) {
-                throw new InvalidCursorException($cursor);
-            }
-        }
-
-        return array_values(\array_slice($items, $offset, $limit));
     }
 }

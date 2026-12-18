@@ -100,14 +100,14 @@ class CachedDiscovererTest extends TestCase
         $cachedDiscoverer = new CachedDiscoverer($this->discoverer(2), $pool, new NullLogger());
 
         $cachedDiscoverer->discover('/test/path', ['.']);
-        $pool->deleteItem('mcp_discovery_v2_generation');
+        $pool->deleteItem('mcp_discovery_v3_generation');
         $cachedDiscoverer->discover('/test/path', ['.']);
     }
 
     public function testEntryOfARenamedClassIsDiscoveredAgain(): void
     {
         $cache = $this->createStub(CacheInterface::class);
-        $cache->method('get')->willReturnCallback(static fn (string $key): mixed => 'mcp_discovery_v2_generation' === $key
+        $cache->method('get')->willReturnCallback(static fn (string $key): mixed => 'mcp_discovery_v3_generation' === $key
             ? 'generation'
             : unserialize('O:39:"Mcp\Capability\Discovery\DiscoveryState":0:{}'));
 

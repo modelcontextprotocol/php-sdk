@@ -11,6 +11,7 @@
 
 namespace Mcp\Tests\Unit\Server\Capability\Registry\Loader;
 
+use Mcp\Schema\Extension\Groups\Group;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\ResourceTemplate;
@@ -27,6 +28,7 @@ use Mcp\Server\Capability\Registry\ToolReference;
 use Mcp\Server\Exception\PromptNotFoundException;
 use Mcp\Server\Exception\ResourceNotFoundException;
 use Mcp\Server\Exception\ToolNotFoundException;
+use Mcp\Server\Extension\Groups\GroupRegistry;
 use Mcp\Tests\Unit\Server\Capability\Registry\Loader\Stub\MutableDiscoverer;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +56,33 @@ class DiscoveryLoaderTest extends TestCase
         $this->assertInstanceOf(ResourceReference::class, $this->registry->getResource('r://1', false));
         $this->assertInstanceOf(PromptReference::class, $this->registry->getPrompt('p1'));
         $this->assertInstanceOf(ResourceTemplateReference::class, $this->registry->getResourceTemplate('t://{id}'));
+    }
+
+    public function testLoadPlacesDiscoveredToolsInTheirGroupsAndFollowsRediscovery(): void
+    {
+        $groups = new GroupRegistry();
+        $groups->addGroup(new Group('billing', 'Refunds.'));
+        $discoverer = new MutableDiscoverer(new DiscoveryState(
+            tools: [
+                't1' => new ToolReference($this->makeTool('t1'), static fn () => 't1'),
+                't2' => new ToolReference($this->makeTool('t2'), static fn () => 't2'),
+            ],
+            toolGroups: ['t1' => ['billing'], 't2' => ['billing']],
+        ));
+        $loader = new DiscoveryLoader('/base', [], [], $discoverer, groups: $groups);
+
+        $loader->load($this->registry);
+
+        $this->assertSame(['billing'], $groups->getToolGroups('t1'));
+        $this->assertSame(['billing'], $groups->getToolGroups('t2'));
+
+        $discoverer->state = new DiscoveryState(
+            tools: ['t2' => new ToolReference($this->makeTool('t2'), static fn () => 't2')],
+        );
+        $loader->load($this->registry);
+
+        $this->assertFalse($groups->isScopedTool('t1'));
+        $this->assertFalse($groups->isScopedTool('t2'));
     }
 
     public function testLoadTwiceUnregistersStaleAndKeepsNew(): void

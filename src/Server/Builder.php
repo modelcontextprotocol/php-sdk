@@ -15,6 +15,8 @@ use Mcp\Schema\Annotations;
 use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Extension\AbstractExtension;
 use Mcp\Schema\Extension\ExtensionInterface;
+use Mcp\Schema\Extension\Groups\Group;
+use Mcp\Schema\Extension\Groups\Groups;
 use Mcp\Schema\Icon;
 use Mcp\Schema\Implementation;
 use Mcp\Schema\MessageFactory;
@@ -44,6 +46,10 @@ use Mcp\Server\Capability\Registry\ReferenceHandlerInterface;
 use Mcp\Server\Capability\RegistryInterface;
 use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Exception\LogicException;
+use Mcp\Server\Extension\Groups\GetGroupHandler;
+use Mcp\Server\Extension\Groups\GroupRegistry;
+use Mcp\Server\Extension\Groups\ListGroupsHandler;
+use Mcp\Server\Extension\Groups\RejectEmptyGroupsLoader;
 use Mcp\Server\Extension\ServerExtensionInterface;
 use Mcp\Server\Fiber\FiberContextInterface;
 use Mcp\Server\Fiber\FiberSchedulerInterface;
@@ -179,6 +185,7 @@ final class Builder
      *     icons: ?Icon[],
      *     meta: ?array<string, mixed>,
      *     outputSchema: ?array<string, mixed>,
+     *     groups: list<string>,
      * }[]
      */
     private array $tools = [];
@@ -263,6 +270,8 @@ final class Builder
     private array $discoveryNamePatterns = DiscovererInterface::DEFAULT_NAME_PATERNS;
 
     private ?ServerCapabilities $serverCapabilities = null;
+
+    private ?GroupRegistry $groupRegistry = null;
 
     /**
      * @var array<string, array<string, mixed>>
@@ -765,6 +774,8 @@ final class Builder
      * @param ?Icon[]                   $icons
      * @param array<string, mixed>|null $meta
      * @param array<string, mixed>|null $outputSchema
+     * @param list<string>              $groups       Groups scoping the tool, declared with {@see self::addGroup()}: it
+     *                                                leaves `tools/list` for clients that fetch it with `groups/get`
      */
     public function addTool(
         callable|array|string $handler,
@@ -776,6 +787,7 @@ final class Builder
         ?array $icons = null,
         ?array $meta = null,
         ?array $outputSchema = null,
+        array $groups = [],
     ): self {
         $this->tools[] = compact(
             'handler',
@@ -787,7 +799,35 @@ final class Builder
             'icons',
             'meta',
             'outputSchema',
+            'groups',
         );
+
+        return $this;
+    }
+
+    /**
+     * Declares a group of the io.modelcontextprotocol/groups extension, which
+     * this enables. Tools join it through the `groups` of {@see self::addTool()}
+     * or of `#[McpTool]`.
+     *
+     * A group needs instructions or at least one tool, or loading the elements fails.
+     *
+     * @param string                    $name         1 to 64 lowercase letters, digits and hyphens, no leading, trailing or consecutive hyphen
+     * @param string                    $description  model-facing: when to select the group, in the words a user would use
+     * @param ?string                   $instructions markdown returned by `groups/get`: how to use the group once selected
+     * @param array<string, mixed>|null $meta
+     *
+     * @throws InvalidArgumentException if the name breaks the naming rules
+     * @throws LogicException           if a group of that name is already declared
+     */
+    public function addGroup(
+        string $name,
+        string $description,
+        ?string $title = null,
+        ?string $instructions = null,
+        ?array $meta = null,
+    ): self {
+        ($this->groupRegistry ??= new GroupRegistry())->addGroup(new Group($name, $description, $title, $meta), $instructions);
 
         return $this;
     }
@@ -1124,6 +1164,12 @@ final class Builder
      */
     private function resolve(): array
     {
+        $groupRegistry = $this->groupRegistry ?? new GroupRegistry();
+        if ([] !== $groupRegistry->getGroups() && !isset($this->extensions[Groups::EXTENSION_ID])) {
+            $this->enableExtension(new Groups());
+        }
+        $groupsEnabled = isset($this->extensions[Groups::EXTENSION_ID]);
+
         $logger = $this->logger ?? new NullLogger();
         $container = $this->container ?? new Container();
 
@@ -1150,12 +1196,16 @@ final class Builder
                 $this->explicitResourceTemplates,
                 $this->explicitPrompts,
             ),
-            new ReflectedElementLoader($this->tools, $this->resources, $this->resourceTemplates, $this->prompts, $logger, $this->schemaGenerator),
+            new ReflectedElementLoader($this->tools, $this->resources, $this->resourceTemplates, $this->prompts, $logger, $this->schemaGenerator, $groupRegistry),
         ];
 
         if (null !== $this->discoveryBasePath) {
             $discoverer = $this->discoverer ?? $this->createDiscoverer($logger);
-            $loaders[] = new DiscoveryLoader($this->discoveryBasePath, $this->discoveryScanDirs, $this->discoveryExcludeDirs, $discoverer, $this->discoveryNamePatterns, $logger);
+            $loaders[] = new DiscoveryLoader($this->discoveryBasePath, $this->discoveryScanDirs, $this->discoveryExcludeDirs, $discoverer, $this->discoveryNamePatterns, $logger, $groupRegistry);
+        }
+
+        if ([] !== $groupRegistry->getGroups()) {
+            $loaders[] = new RejectEmptyGroupsLoader($groupRegistry);
         }
 
         $chainLoader = new ChainLoader($loaders);
@@ -1209,13 +1259,18 @@ final class Builder
             new Handler\Request\ListPromptsHandler($registry, $this->paginationLimit),
             new Handler\Request\ListResourcesHandler($registry, $this->paginationLimit),
             new Handler\Request\ListResourceTemplatesHandler($registry, $this->paginationLimit),
-            new Handler\Request\ListToolsHandler($registry, $this->paginationLimit),
+            new Handler\Request\ListToolsHandler($registry, $this->paginationLimit, $groupsEnabled ? $groupRegistry : null),
             new Handler\Request\PingHandler(),
             new Handler\Request\ReadResourceHandler($registry, $referenceHandler, $logger),
             new Handler\Request\ResourceSubscribeHandler($registry, $subscriptionManager, $logger),
             new Handler\Request\ResourceUnsubscribeHandler($registry, $subscriptionManager, $logger),
             new Handler\Request\SetLogLevelHandler(),
         ]);
+
+        if ($groupsEnabled) {
+            $requestHandlers[] = new ListGroupsHandler($groupRegistry, $registry, $this->paginationLimit, $this->cachePolicy);
+            $requestHandlers[] = new GetGroupHandler($groupRegistry, $registry, $this->cachePolicy);
+        }
 
         $notificationHandlers = array_merge($this->notificationHandlers, [
             new Handler\Notification\InitializedHandler(),

@@ -31,6 +31,7 @@ use Mcp\Server\Capability\Discovery\SchemaGeneratorInterface;
 use Mcp\Server\Capability\Registry\ElementReference;
 use Mcp\Server\Capability\RegistryInterface;
 use Mcp\Server\Exception\ConfigurationException;
+use Mcp\Server\Extension\Groups\GroupRegistry;
 use Mcp\Server\Handler;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -51,7 +52,8 @@ final class ReflectedElementLoader implements LoaderInterface
      *     annotations: ?ToolAnnotations,
      *     icons: ?Icon[],
      *     meta: ?array<string, mixed>,
-     *     outputSchema: ?array<string, mixed>
+     *     outputSchema: ?array<string, mixed>,
+     *     groups?: list<string>,
      * }[] $tools
      * @param array{
      *     handler: Handler,
@@ -90,6 +92,7 @@ final class ReflectedElementLoader implements LoaderInterface
         private readonly array $prompts = [],
         private LoggerInterface $logger = new NullLogger(),
         private ?SchemaGeneratorInterface $schemaGenerator = null,
+        private ?GroupRegistry $groups = null,
     ) {
     }
 
@@ -124,6 +127,7 @@ final class ReflectedElementLoader implements LoaderInterface
                     meta: $data['meta'] ?? null,
                     outputSchema: $data['outputSchema'] ?? null,
                 );
+                $this->groups?->scopeTool($name, $data['groups'] ?? []);
                 $registry->registerTool($tool, $data['handler']);
 
                 $handlerDesc = $this->getHandlerDescription($data['handler']);

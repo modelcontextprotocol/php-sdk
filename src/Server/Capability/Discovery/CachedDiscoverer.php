@@ -28,7 +28,7 @@ use Psr\SimpleCache\CacheInterface;
 final class CachedDiscoverer implements DiscovererInterface
 {
     // Versioned, since an entry holds serialized SDK classes that a release can rename.
-    private const CACHE_PREFIX = 'mcp_discovery_v2_';
+    private const CACHE_PREFIX = 'mcp_discovery_v3_';
     private const GENERATION_KEY = self::CACHE_PREFIX.'generation';
 
     public function __construct(
