@@ -52,7 +52,8 @@ final class FileCredentialStorage implements PendingAuthorizationStorageInterfac
 
     public function getToken(string $issuer, string $resource): ?AccessToken
     {
-        $token = $this->read()['tokens'][$issuer][$resource] ?? null;
+        $tokens = $this->read()['tokens'][$issuer] ?? null;
+        $token = \is_array($tokens) ? $tokens[$resource] ?? null : null;
 
         if (!\is_array($token)) {
             return null;
@@ -136,7 +137,7 @@ final class FileCredentialStorage implements PendingAuthorizationStorageInterfac
     }
 
     /**
-     * @return array{registrations: array<string, array<string, mixed>>, tokens: array<string, array<string, array<string, mixed>>>, pending: array<string, array<string, mixed>>}
+     * @return array{registrations: array<string, array<string, mixed>>, tokens: array<string, mixed>, pending: array<string, mixed>}
      */
     private function read(): array
     {
@@ -154,8 +155,8 @@ final class FileCredentialStorage implements PendingAuthorizationStorageInterfac
 
         return [
             'registrations' => \is_array($decoded['registrations'] ?? null) ? $decoded['registrations'] : [],
-            'tokens' => \is_array($decoded['tokens'] ?? null) ? array_filter($decoded['tokens'], 'is_array') : [],
-            'pending' => \is_array($decoded['pending'] ?? null) ? array_filter($decoded['pending'], 'is_array') : [],
+            'tokens' => \is_array($decoded['tokens'] ?? null) ? $decoded['tokens'] : [],
+            'pending' => \is_array($decoded['pending'] ?? null) ? $decoded['pending'] : [],
         ];
     }
 
@@ -167,7 +168,11 @@ final class FileCredentialStorage implements PendingAuthorizationStorageInterfac
     private function update(callable $change): void
     {
         $this->underLock('.lock', function () use ($change): void {
-            $this->write($change($this->read()));
+            $data = $this->read();
+            $data['tokens'] = array_filter($data['tokens'], 'is_array');
+            $data['pending'] = array_filter($data['pending'], 'is_array');
+
+            $this->write($change($data));
         });
     }
 
