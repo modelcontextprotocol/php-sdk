@@ -109,8 +109,8 @@ The same tool, resource and prompt registrations serve both eras. What changes:
 ## Speaking it from a client
 
 A client speaks both eras out of the box. It prefers `2026-07-28`, and finds out on
-`connect()` whether the server does too; nothing about the [client API](client/index.md)
-depends on the answer.
+`connect()` whether the server does too. Ordinary tool calls use the same
+[client API](client/index.md) in either era.
 
 ```php
 use Mcp\Client\Client;
@@ -180,11 +180,12 @@ What being modern changes underneath:
   `Mcp-Param-*`, which requires the client to have listed the tool first; `tools/list` is what
   populates that knowledge. A tool whose annotations are malformed is dropped from the listing
   and refused if called, since the client cannot produce the headers it demands.
-- **[Multi round-trip calls](handlers/input-required.md) are answered by the client.** A result
-  of `resultType: "input_required"` is resolved through the same
-  [request handlers](client/server-requests.md) that served server-initiated requests in the
-  handshake era, and the call is re-sent with `inputResponses` and the server's `requestState`
-  echoed back byte for byte, under a new JSON-RPC id. The caller sees one call and one result.
+- **[Multi round-trip calls](handlers/input-required.md) are resolved automatically by default.**
+  With `callTool()`, the SDK answers an `input_required` result with the same
+  [request handlers](client/server-requests.md) as in the handshake era. It re-sends the call
+  under a new JSON-RPC ID with `inputResponses` and echoes the server's `requestState` unchanged.
+  Use `callToolRound()` to [defer tool input](client/server-requests.md#deferring-tool-input)
+  and resume the call yourself.
 
 Headers are an HTTP concern, so a transport opts into them by implementing
 `HeaderAwareTransportInterface`; `HttpTransport` does, `StdioTransport` has nothing to carry
