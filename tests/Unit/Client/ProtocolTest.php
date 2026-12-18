@@ -42,6 +42,33 @@ use Psr\Log\LogLevel;
 
 final class ProtocolTest extends TestCase
 {
+    public function testOnlyTheCurrentTransportCanCloseTheProtocol(): void
+    {
+        $firstClose = null;
+        $first = $this->createMock(TransportInterface::class);
+        $first->method('onClose')->willReturnCallback(static function (callable $callback) use (&$firstClose): void {
+            $firstClose = $callback;
+        });
+        $secondClose = null;
+        $second = $this->createMock(TransportInterface::class);
+        $second->method('onClose')->willReturnCallback(static function (callable $callback) use (&$secondClose): void {
+            $secondClose = $callback;
+        });
+        $protocol = new Protocol();
+        $config = $this->createConfiguration(ProtocolVersion::V2025_11_25);
+        $protocol->connect($first, $config);
+        $protocol->connect($second, $config);
+        $protocol->getState()->setInitialized(true);
+
+        $this->assertIsCallable($firstClose);
+        $firstClose('Previous transport closed again');
+        $this->assertTrue($protocol->getState()->isInitialized());
+
+        $this->assertIsCallable($secondClose);
+        $secondClose('Current transport closed');
+        $this->assertFalse($protocol->getState()->isInitialized());
+    }
+
     #[TestDox('offers the configured protocol version in the handshake')]
     public function testOffersConfiguredVersion(): void
     {
