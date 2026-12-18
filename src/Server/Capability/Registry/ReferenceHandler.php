@@ -102,7 +102,7 @@ final class ReferenceHandler implements ReferenceHandlerInterface
 
     private function getClassInstance(string $className): object
     {
-        if (null !== $this->container && $this->container->has($className)) {
+        if (null !== $this->container && ($this->container->has($className) || (class_exists($className) && (new \ReflectionClass($className))->getConstructor()?->getNumberOfRequiredParameters() > 0))) {
             return $this->container->get($className);
         }
 
