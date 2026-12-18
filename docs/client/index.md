@@ -5,6 +5,11 @@ discover what it offers, and call it. The API is synchronous — every method re
 result or throws. A tool can report its own failure in the result, see
 [Tool errors](errors.md#tool-errors).
 
+A client runs one request at a time. Calling a request method such as `callTool()` or
+`listTools()` from an active request's callback throws `LogicException` before the new
+request is sent. Run follow-up requests after the current call returns, or use a separate
+client with its own transport.
+
 ```php
 use Mcp\Client\Client;
 use Mcp\Client\Transport\StdioTransport;

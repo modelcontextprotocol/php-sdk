@@ -13,6 +13,7 @@ live in the `Mcp\Client\Exception` namespace:
 | `TimeoutException` | the request timeout (`setRequestTimeout()`, for any method) or the `timeoutSeconds` of a `callTool()` call runs out |
 | `RequestCancelledException` | the cancellation token of a `callTool()` call is canceled, see [Cancellation and deadlines](transports.md#cancellation-and-deadlines) |
 | `InvalidArgumentException` | `callTool()` gets a `timeoutSeconds` that is not finite and positive, `readResource()` gets an empty URI, `build()` finds an invalid timeout, retry count or fallback revision, the request can't be encoded as JSON (for example invalid UTF-8 in tool arguments), or the server returns a malformed result |
+| `LogicException` | a request method is called while the same client is already running another request, for example `callTool()` inside its [progress callback](capabilities.md#progress-notifications) |
 | `RuntimeException` | `callTool()` calls a tool that `listTools()` dropped for malformed `x-mcp-header` annotations, you call `sendRootsListChanged()` without the `rootsListChanged` capability, or, on `2026-07-28`, the server asks for input (elicitation, sampling, roots) that no request handler answers, or whose callback throws |
 
 An HTTP error status or an exited server process fails the request at once. The client doesn't

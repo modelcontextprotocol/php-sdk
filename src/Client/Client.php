@@ -15,6 +15,7 @@ use Mcp\Client\Exception\AuthorizationException;
 use Mcp\Client\Exception\AuthorizationPendingException;
 use Mcp\Client\Exception\ConnectionException;
 use Mcp\Client\Exception\InvalidArgumentException;
+use Mcp\Client\Exception\LogicException;
 use Mcp\Client\Exception\RequestCancelledException;
 use Mcp\Client\Exception\RequestException;
 use Mcp\Client\Exception\RuntimeException;
@@ -65,6 +66,8 @@ class Client
     private const RETRY_BASE_DELAY_MS = 100;
 
     private ?TransportInterface $transport = null;
+
+    private bool $requestRunning = false;
 
     public function __construct(
         private readonly Protocol $protocol,
@@ -230,9 +233,9 @@ class Client
      * @param CancellationTokenInterface|null                                         $cancellation   Non-blocking cancellation signal
      * @param float|null                                                              $timeoutSeconds Finite positive timeout replacing the default for this call
      *
-     * @throws RequestCancelledException                                                                             When cancellation is observed
-     * @throws Exception\TimeoutException                                                                            When the request timeout is observed to have expired
-     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|RuntimeException
+     * @throws RequestCancelledException                                                                                            When cancellation is observed
+     * @throws Exception\TimeoutException                                                                                           When the request timeout is observed to have expired
+     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|RuntimeException|LogicException
      */
     public function callTool(string $name, array $arguments = [], ?callable $onProgress = null, ?CancellationTokenInterface $cancellation = null, ?float $timeoutSeconds = null): CallToolResult
     {
@@ -291,7 +294,7 @@ class Client
      * @param (callable(float $progress, ?float $total, ?string $message): void)|null $onProgress
      *                                                                                            Optional callback for progress updates
      *
-     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException
+     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|LogicException
      */
     public function readResource(string $uri, ?callable $onProgress = null): ReadResourceResult
     {
@@ -326,7 +329,7 @@ class Client
      * @param (callable(float $progress, ?float $total, ?string $message): void)|null $onProgress
      *                                                                                            Optional callback for progress updates
      *
-     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException
+     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|LogicException
      */
     public function getPrompt(string $name, array $arguments = [], ?callable $onProgress = null): GetPromptResult
     {
@@ -343,7 +346,7 @@ class Client
      * @param PromptReference|ResourceReference  $ref      The prompt or resource reference
      * @param array{name: string, value: string} $argument The argument to complete
      *
-     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException
+     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|LogicException
      */
     public function complete(PromptReference|ResourceReference $ref, array $argument): CompletionCompleteResult
     {
@@ -409,7 +412,7 @@ class Client
      *
      * @return Response<mixed>
      *
-     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException
+     * @throws AuthorizationException|RequestException|ConnectionException|InvalidArgumentException|LogicException
      */
     private function sendRequest(Request $request, ?callable $onProgress = null, ?CancellationTokenInterface $cancellation = null, ?float $timeoutSeconds = null): Response
     {
@@ -418,13 +421,18 @@ class Client
             throw new ConnectionException('Client is not connected. Call connect() first.');
         }
 
+        if ($this->requestRunning) {
+            throw new LogicException('The client is already running a request. Wait for it to finish or use a separate client and transport.');
+        }
+
         $withProgress = null !== $onProgress;
         $fiber = new \Fiber(fn () => $this->protocol->request($request, $this->config->requestTimeout, $withProgress, $cancellation, $timeoutSeconds ?? $this->config->requestTimeout));
-        $this->protocol->setProgressCallback($onProgress);
-
+        $this->requestRunning = true;
         try {
+            $this->protocol->setProgressCallback($onProgress);
             $response = $transport->runRequest($fiber);
         } finally {
+            $this->requestRunning = false;
             $this->protocol->setProgressCallback(null);
         }
 

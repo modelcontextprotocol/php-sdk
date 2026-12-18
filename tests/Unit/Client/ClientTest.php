@@ -25,11 +25,62 @@ use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Exception\InvalidArgumentException as SchemaInvalidArgumentException;
 use Mcp\Schema\JsonRpc\Error;
 use Mcp\Schema\JsonRpc\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 final class ClientTest extends TestCase
 {
+    /** @return iterable<string, array{ProtocolVersion, bool}> */
+    public static function reentrantCalls(): iterable
+    {
+        yield 'handshake-caught' => [ProtocolVersion::V2025_11_25, true];
+        yield 'handshake-uncaught' => [ProtocolVersion::V2025_11_25, false];
+        yield 'modern-caught' => [ProtocolVersion::V2026_07_28, true];
+        yield 'modern-uncaught' => [ProtocolVersion::V2026_07_28, false];
+    }
+
+    #[DataProvider('reentrantCalls')]
+    public function testReentrantCallLeavesTheActiveRequestIntact(ProtocolVersion $version, bool $caught): void
+    {
+        $process = new Process([\PHP_BINARY, __DIR__.'/Fixtures/reentrant-request.php', $version->value, $caught ? 'caught' : 'uncaught']);
+        $process->setTimeout(5);
+        $process->mustRun();
+        $result = json_decode($process->getOutput(), true, 512, \JSON_THROW_ON_ERROR);
+
+        $this->assertSame('outer-result', $result['outer']['text']);
+        $this->assertSame('after-result', $result['after']['text']);
+        $this->assertSame([1.0, 2.0], $result['progress']);
+        $this->assertSame(['outer', 'after'], $result['calls']);
+        $this->assertCount($caught ? 2 : 0, $result['caught']);
+        $this->assertCount($caught ? 0 : 2, $result['logged']);
+        foreach ([...$result['caught'], ...$result['logged']] as $message) {
+            $this->assertStringContainsString('already running a request', $message);
+        }
+    }
+
+    /** @return iterable<string, array{string, class-string<\Throwable>}> */
+    public static function failedRequests(): iterable
+    {
+        yield 'transport error' => ['transport-error', ConnectionException::class];
+        yield 'server error' => ['server-error', \Mcp\Client\Exception\RequestException::class];
+    }
+
+    /** @param class-string<\Throwable> $exception */
+    #[DataProvider('failedRequests')]
+    public function testFailedRequestAllowsTheNextCall(string $scenario, string $exception): void
+    {
+        $process = new Process([\PHP_BINARY, __DIR__.'/Fixtures/reentrant-request.php', ProtocolVersion::V2026_07_28->value, 'caught', $scenario]);
+        $process->setTimeout(5);
+        $process->mustRun();
+        $result = json_decode($process->getOutput(), true, 512, \JSON_THROW_ON_ERROR);
+
+        $this->assertSame($exception, $result['error']);
+        $this->assertSame('after-result', $result['after']['text']);
+        $this->assertSame(['fails', 'after'], $result['calls']);
+    }
+
     public function testReconnectClosesPreviousTransport(): void
     {
         $client = Client::builder()->build();
