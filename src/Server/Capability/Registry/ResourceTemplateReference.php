@@ -64,7 +64,14 @@ class ResourceTemplateReference extends ElementReference
 
         preg_match($this->uriTemplateRegex, $uri, $matches);
 
-        return array_filter($matches, fn ($key) => \in_array($key, $this->variableNames), \ARRAY_FILTER_USE_KEY);
+        $variables = [];
+        foreach ($this->variableNames as $name) {
+            if (isset($matches[$name])) {
+                $variables[$name] = $matches[$name];
+            }
+        }
+
+        return $variables;
     }
 
     /**
