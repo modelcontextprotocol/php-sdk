@@ -44,7 +44,7 @@ final class TokenEndpointTest extends TestCase
         yield 'a secret in the header' => [
             TokenEndpointAuthMethod::ClientSecretBasic,
             'Basic '.base64_encode('a-client:a-secret'),
-            ['client_id' => 'a-client'],
+            [],
         ];
 
         yield 'a secret in the body' => [
@@ -54,26 +54,23 @@ final class TokenEndpointTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, string> $expectedFields
+     */
     #[DataProvider('authenticationProvider')]
     #[TestDox('the client authenticates with: $_dataName')]
     public function testClientAuthentication(TokenEndpointAuthMethod $method, ?string $authorization, array $expectedFields): void
     {
+        $parameters = ['grant_type' => 'authorization_code', 'code' => 'a-code'];
         $server = new CapturingTokenServer();
         $this->endpoint($server)->request(
             $this->metadata(),
             new ClientRegistration('a-client', 'a-secret', $method),
-            ['grant_type' => 'authorization_code', 'code' => 'a-code'],
+            $parameters,
         );
 
         $this->assertSame($authorization, $server->authorization);
-
-        foreach ($expectedFields as $field => $value) {
-            $this->assertSame($value, $server->form[$field] ?? null, \sprintf('Expected "%s" in the request body.', $field));
-        }
-
-        if (TokenEndpointAuthMethod::ClientSecretPost !== $method) {
-            $this->assertArrayNotHasKey('client_secret', $server->form);
-        }
+        $this->assertSame($parameters + $expectedFields, $server->form);
     }
 
     // RFC 6749 section 2.3.1 form-urlencodes both halves before joining them, which is
@@ -138,6 +135,7 @@ final class TokenEndpointTest extends TestCase
     #[TestDox('a private key assertion verifies against the public key, and names the client')]
     public function testPrivateKeyJwtAssertion(): void
     {
+        $parameters = ['grant_type' => 'client_credentials'];
         $key = openssl_pkey_new(['private_key_type' => \OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $this->assertNotFalse($key);
         openssl_pkey_export($key, $privateKey);
@@ -146,12 +144,17 @@ final class TokenEndpointTest extends TestCase
         $this->endpoint($server)->request(
             $this->metadata(),
             new ClientRegistration('a-client', null, TokenEndpointAuthMethod::PrivateKeyJwt),
-            ['grant_type' => 'client_credentials'],
+            $parameters,
             $privateKey,
             'ES256',
         );
 
-        $this->assertSame('urn:ietf:params:oauth:client-assertion-type:jwt-bearer', $server->form['client_assertion_type'] ?? null);
+        $this->assertNull($server->authorization);
+        $this->assertSame($parameters + [
+            'client_id' => 'a-client',
+            'client_assertion_type' => 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+            'client_assertion' => $server->form['client_assertion'],
+        ], $server->form);
 
         $details = openssl_pkey_get_details($key);
         $this->assertIsArray($details);
