@@ -173,6 +173,10 @@ final class ToolCatalog
                 continue;
             }
 
+            if (!\is_string($definition['x-mcp-header'] ?? null) && !\is_array($definition['properties'] ?? null)) {
+                continue;
+            }
+
             $here = [...$path, (string) $property];
 
             if (\is_string($definition['x-mcp-header'] ?? null)) {
