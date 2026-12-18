@@ -82,10 +82,21 @@ final class CallToolHandler implements RequestHandlerInterface
             return Error::forInvalidParams($e->getMessage(), $request->getId());
         }
 
+        $context = new RequestContext($session, $request);
+
         $inputSchema = $reference->tool->inputSchema;
         $validationErrors = $this->schemaValidator->validateAgainstJsonSchema((object) $arguments, $inputSchema);
         if (!empty($validationErrors)) {
             $summaryMessage = "Invalid parameters for tool '{$toolName}': ".self::summarizeValidationErrors($validationErrors);
+
+            $this->logger->debug('Tool arguments do not match the input schema', [
+                'name' => $toolName,
+                'validation_errors' => $validationErrors,
+            ]);
+
+            if ($context->getProtocolVersion()->reportsInvalidToolArgumentsAsToolError()) {
+                return new Response($request->getId(), CallToolResult::error([new TextContent($summaryMessage)]));
+            }
 
             return Error::forInvalidParams($summaryMessage, $request->getId(), ['validation_errors' => $validationErrors]);
         }
@@ -94,8 +105,6 @@ final class CallToolHandler implements RequestHandlerInterface
 
         $arguments['_session'] = $session;
         $arguments['_request'] = $request;
-
-        $context = new RequestContext($session, $request);
 
         try {
             $result = $this->referenceHandler->handle($reference, $arguments);
@@ -164,6 +173,10 @@ final class CallToolHandler implements RequestHandlerInterface
         } catch (\Throwable $e) {
             if ($e instanceof RegistryException && $e->isInvalidParams()) {
                 $this->logger->warning('Invalid arguments for tool', ['name' => $toolName, 'exception' => $e]);
+
+                if ($context->getProtocolVersion()->reportsInvalidToolArgumentsAsToolError()) {
+                    return new Response($request->getId(), CallToolResult::error([new TextContent($e->getMessage())]));
+                }
 
                 return Error::forInvalidParams($e->getMessage(), $request->getId());
             }

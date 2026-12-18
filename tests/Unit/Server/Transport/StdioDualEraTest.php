@@ -92,7 +92,8 @@ final class StdioDualEraTest extends TestCase
             if ($accepted) {
                 $this->assertSame(json_encode(json_decode($json)->value), $answer['result']['content'][0]['text']);
             } else {
-                $this->assertSame(Error::INVALID_PARAMS, $answer['error']['code']);
+                $this->assertTrue($answer['result']['isError']);
+                $this->assertStringStartsWith("Invalid parameters for tool 'typed': ", $answer['result']['content'][0]['text']);
             }
         }
     }
@@ -139,7 +140,8 @@ final class StdioDualEraTest extends TestCase
             if ($accepted) {
                 $this->assertSame(json_encode(json_decode($json)->value), $answer['result']['content'][0]['text']);
             } else {
-                $this->assertSame(Error::INVALID_PARAMS, $answer['error']['code']);
+                $this->assertTrue($answer['result']['isError']);
+                $this->assertStringStartsWith("Invalid parameters for tool 'typed': ", $answer['result']['content'][0]['text']);
             }
         }
     }
