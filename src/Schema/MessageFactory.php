@@ -139,7 +139,11 @@ final class MessageFactory
     private function createMessage(\stdClass|array $message): MessageInterface
     {
         /** @var array<string, mixed> $data */
-        $data = Json::objectsToArrays($message);
+        $data = (array) $message;
+        if (isset($data['error']) || isset($data['result'])) {
+            /** @var array<string, mixed> $data */
+            $data = Json::objectsToArrays($message);
+        }
 
         try {
             if (isset($data['error'])) {
@@ -164,9 +168,10 @@ final class MessageFactory
                 throw new InvalidInputMessageException(\sprintf('"%s" cannot be served from a message with a member name starting with a NUL byte.', $data['method']));
             }
 
-            // Each message knows which of its params are free-form JSON, so it gets them as decoded.
-            if ($message instanceof \stdClass && isset($message->params)) {
-                $data['params'] = $message->params;
+            foreach ($data as $key => $value) {
+                if ('params' !== $key) {
+                    $data[$key] = Json::objectsToArrays($value);
+                }
             }
 
             return $messageClass::fromArray($data);
