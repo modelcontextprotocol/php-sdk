@@ -84,6 +84,93 @@ final class SseParserTest extends TestCase
         $this->assertNull($parser->next());
     }
 
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function byteOrderMarkProvider(): iterable
+    {
+        foreach (self::delimiterProvider() as $name => [$eol]) {
+            $event = "\xEF\xBB\xBFdata: first".$eol.$eol;
+            yield $name.' in one chunk' => [[$event], $eol];
+            yield $name.' after the first byte' => [[substr($event, 0, 1), substr($event, 1)], $eol];
+            yield $name.' after the second byte' => [[substr($event, 0, 2), substr($event, 2)], $eol];
+            yield $name.' byte by byte' => [str_split($event), $eol];
+        }
+    }
+
+    /**
+     * @param list<string> $chunks
+     */
+    #[DataProvider('byteOrderMarkProvider')]
+    public function testLeadingByteOrderMarkAcrossChunks(array $chunks, string $eol): void
+    {
+        $parser = new SseParser(1024);
+        $data = [];
+        foreach ($chunks as $chunk) {
+            $this->assertTrue($parser->append($chunk));
+            $data = [...$data, ...self::drain($parser)];
+        }
+
+        $this->assertSame(['first'], $data);
+
+        $parser->append('data: second'.$eol.$eol);
+        $this->assertSame(['second'], self::drain($parser));
+    }
+
+    public function testLeadingByteOrderMarkPreservesResumptionFields(): void
+    {
+        $parser = new SseParser(1024);
+        $parser->append("\xEF\xBB\xBFid: 0\nretry: 500\ndata:\n\n");
+
+        $this->assertSame(['data' => '', 'id' => '0', 'retry' => 500], $parser->next());
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function nonLeadingByteOrderMarkProvider(): iterable
+    {
+        yield 'second BOM at the beginning' => ["\xEF\xBB\xBF\xEF\xBB\xBFdata: ignored\n\n", ['']];
+        yield 'after a blank line' => ["\n\n\xEF\xBB\xBFdata: ignored\n\n", ['']];
+        yield 'after a comment' => [": comment\n\n\xEF\xBB\xBFdata: ignored\n\n", ['', '']];
+        yield 'in a later event' => ["data: first\n\n\xEF\xBB\xBFdata: ignored\n\n", ['first', '']];
+        yield 'inside data' => ["data: \xEF\xBB\xBFtext\n\n", ["\xEF\xBB\xBFtext"]];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('nonLeadingByteOrderMarkProvider')]
+    public function testNonLeadingByteOrderMarkIsPreserved(string $stream, array $expected): void
+    {
+        $parser = new SseParser(1024);
+        $parser->append($stream);
+
+        $this->assertSame($expected, self::drain($parser));
+    }
+
+    public function testResetStartsANewStreamWithItsOwnByteOrderMark(): void
+    {
+        $parser = new SseParser(1024);
+        $parser->append("data: first\n\n");
+        $this->assertSame(['first'], self::drain($parser));
+
+        $parser->reset();
+        $parser->append("\xEF\xBB\xBFdata: second\n\n");
+
+        $this->assertSame(['second'], self::drain($parser));
+    }
+
+    public function testRestStripsALeadingByteOrderMark(): void
+    {
+        $parser = new SseParser(1024);
+        $parser->append("\xEF\xBB\xBFdata: last");
+
+        $this->assertNull($parser->next());
+        $this->assertSame(['data' => 'last', 'id' => null, 'retry' => null], $parser->rest());
+        $this->assertNull($parser->rest());
+    }
+
     #[TestDox('fields follow the SSE specification')]
     public function testParsesFields(): void
     {

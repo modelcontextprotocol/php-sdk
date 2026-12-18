@@ -30,6 +30,8 @@ final class SseParser
 {
     private string $buffer = '';
 
+    private bool $atStartOfStream = true;
+
     /**
      * @param int $maxBufferBytes Maximum bytes buffered while waiting for a complete event. A server
      *                            that never sends the event delimiter would otherwise grow the buffer
@@ -86,7 +88,7 @@ final class SseParser
      */
     public function rest(): ?array
     {
-        $rest = $this->buffer;
+        $rest = $this->stripByteOrderMark($this->buffer);
         $this->buffer = '';
 
         return '' === trim($rest) ? null : self::parse($rest);
@@ -95,6 +97,7 @@ final class SseParser
     public function reset(): void
     {
         $this->buffer = '';
+        $this->atStartOfStream = true;
     }
 
     private function extract(): ?string
@@ -111,7 +114,18 @@ final class SseParser
         $event = substr($this->buffer, 0, $position);
         $this->buffer = substr($this->buffer, $position + \strlen($delimiter));
 
-        return $event;
+        return $this->stripByteOrderMark($event);
+    }
+
+    private function stripByteOrderMark(string $event): string
+    {
+        if (!$this->atStartOfStream) {
+            return $event;
+        }
+
+        $this->atStartOfStream = false;
+
+        return str_starts_with($event, "\xEF\xBB\xBF") ? substr($event, 3) : $event;
     }
 
     /**
