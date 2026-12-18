@@ -95,9 +95,8 @@ class SkillProviderTest extends TestCase
         $this->assertIsArray($codeReview->resources);
 
         $resource = $this->resourceByUri($builder, $codeReview->uri);
-        /** @var \SplFileInfo $file */
-        $file = ($resource['handler'])();
-        $served = (string) file_get_contents($file->getPathname());
+        $served = ($resource['handler'])();
+        $this->assertIsString($served);
 
         $manifestEntry = array_values(array_filter($codeReview->resources, static fn (SkillResource $r) => $r->uri === $codeReview->uri))[0];
         $this->assertSame('sha256:'.hash('sha256', $served), $manifestEntry->digest);
@@ -368,9 +367,7 @@ class SkillProviderTest extends TestCase
             foreach ($listed as $uri) {
                 $this->assertDoesNotMatchRegularExpression('/[ #]/', $uri);
                 $resource = $this->resourceByUri($builder, $uri);
-                $file = ($resource['handler'])();
-                $this->assertInstanceOf(\SplFileInfo::class, $file);
-                $this->assertFileExists($file->getPathname());
+                $this->assertIsString(($resource['handler'])());
             }
         } finally {
             $this->removeDir($dir);
@@ -456,6 +453,38 @@ class SkillProviderTest extends TestCase
         }
     }
 
+    public function testRejectsASkillFileOnAUriTakenByAManualResource(): void
+    {
+        $dir = $this->makeTempDir();
+        $this->writeSkill($dir, 'taken', "name: taken\ndescription: Collides.");
+
+        try {
+            $builder = Server::builder()->addResource(static fn (): string => 'manual', 'skill://taken/SKILL.md', name: 'manual');
+
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('addResource()');
+            (new SkillProvider())->registerInto($builder, new SkillRegistry(), $dir);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
+    public function testBuilderRejectsAManualResourceOnASkillUri(): void
+    {
+        $dir = $this->makeTempDir();
+        $this->writeSkill($dir, 'served', "name: served\ndescription: Registered first.");
+
+        try {
+            $builder = Server::builder()->addSkillsFromDirectory($dir);
+
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('already served by a registered skill');
+            $builder->addResource(static fn (): string => 'manual', 'skill://served/SKILL.md', name: 'manual');
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
     public function testRefusesToServeAFileThatChangedSinceRegistration(): void
     {
         $dir = $this->makeTempDir();
@@ -467,7 +496,7 @@ class SkillProviderTest extends TestCase
             (new SkillProvider())->registerInto($builder, new SkillRegistry(), $dir);
             $resource = $this->resourceByUri($builder, 'skill://changing/guide.md');
 
-            $this->assertInstanceOf(\SplFileInfo::class, ($resource['handler'])());
+            $this->assertSame('before', ($resource['handler'])());
 
             file_put_contents($skillDir.'/guide.md', 'after');
 

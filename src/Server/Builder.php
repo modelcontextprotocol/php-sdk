@@ -844,6 +844,10 @@ final class Builder
         ?array $icons = null,
         ?array $meta = null,
     ): self {
+        if (null !== $this->skillRegistry && $this->skillRegistry->isServed($uri)) {
+            throw new InvalidArgumentException(\sprintf('Resource "%s" is already served by a registered skill.', $uri));
+        }
+
         $this->resources[] = compact(
             'handler',
             'uri',
@@ -858,6 +862,20 @@ final class Builder
         );
 
         return $this;
+    }
+
+    /**
+     * @internal
+     */
+    public function hasResource(string $uri): bool
+    {
+        foreach ($this->resources as $resource) {
+            if ($resource['uri'] === $uri) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

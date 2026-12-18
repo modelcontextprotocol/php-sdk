@@ -153,6 +153,10 @@ final class SkillProvider
             if ($registry->isServed($uri)) {
                 throw new InvalidArgumentException(\sprintf('Skill "%s" at "%s" collides with an already registered skill: %s is served twice. Skill paths must be unique, so rename one of the skill folders.', $metadata->name, $manifestPath, $uri));
             }
+
+            if ($builder->hasResource($uri)) {
+                throw new InvalidArgumentException(\sprintf('Skill "%s" at "%s" collides with a resource registered with addResource(): %s is already taken.', $metadata->name, $manifestPath, $uri));
+            }
         }
 
         $this->registerFile(
@@ -282,15 +286,17 @@ final class SkillProvider
         }
 
         $builder->addResource(
-            static function () use ($absolute, $uri, $digest): \SplFileInfo {
+            static function () use ($absolute, $uri, $digest): string {
                 // The manifest was built once. Serving bytes that no longer match its digest would make
                 // every host fail the verification, and a refresh through skills/get cannot fix that
-                // until the server restarts, so the read says so instead.
-                if (!is_file($absolute) || 'sha256:'.hash_file('sha256', $absolute) !== $digest) {
+                // until the server restarts, so the read says so instead. The bytes are read once and
+                // returned as read, so a file replaced meanwhile cannot slip past the check.
+                $bytes = is_file($absolute) ? @file_get_contents($absolute) : false;
+                if (false === $bytes || 'sha256:'.hash('sha256', $bytes) !== $digest) {
                     throw new ResourceReadException(\sprintf('The file behind "%s" changed or went missing since the skill was registered. Restart the server to serve the new version.', $uri));
                 }
 
-                return new \SplFileInfo($absolute);
+                return $bytes;
             },
             $uri,
             name: $name,
@@ -372,6 +378,11 @@ final class SkillProvider
         $extension = strtolower(pathinfo($path, \PATHINFO_EXTENSION));
         if (isset($byExtension[$extension])) {
             return $byExtension[$extension];
+        }
+
+        // ext-fileinfo is optional, and the MIME type is only a hint: it changes neither digest nor size.
+        if (!class_exists(\finfo::class)) {
+            return 'application/octet-stream';
         }
 
         $finfo = new \finfo(\FILEINFO_MIME_TYPE);
