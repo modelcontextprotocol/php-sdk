@@ -32,9 +32,9 @@ the package to install.
 ## Automated updates
 
 Dependabot checks the Composer dependencies and the GitHub Actions workflows every week. When a new major version
-of a dependency is released, it opens a pull request that adds the version to the range, in the root `composer.json` and in the
-`composer.json` files of the packages. Dependabot security
-updates also cover the npm packages that the interoperability tests use.
+of a dependency is released, it opens a pull request that adds the version to the range, in the root
+`composer.json` and in the `composer.json` files of the packages. Dependabot security updates also cover the npm
+packages that the interoperability tests use.
 
 ## Security fixes
 
