@@ -100,9 +100,9 @@ generated separately by phpDocumentor (`make docs-api`) and isn't hand-written.
 
 ## Versioning
 
-The SDK follows [Semantic Versioning](https://semver.org/) — see
-[SDK tier target](docs/sdk-tier.md#versioning) for what that means pre- and post-1.0, and how it
-lines up with Symfony's backward compatibility promise.
+The SDK follows [Semantic Versioning](https://semver.org/). See
+[Versioning and deprecations](docs/deprecation-policy.md) for what that means before and after 1.0,
+and how it lines up with Symfony's backward compatibility promise.
 
 ## Licensing
 

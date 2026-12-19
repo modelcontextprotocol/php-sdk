@@ -57,7 +57,8 @@ nav:
       - Protocol extensions: advanced/extensions.md
       - Custom message handlers: advanced/custom-handlers.md
   - Project:
-      - Deprecation policy: deprecation-policy.md
+      - Versioning and deprecations: deprecation-policy.md
+      - Dependency update policy: dependency-policy.md
       - SDK tier target: sdk-tier.md
   - Examples: examples.md
   - API Reference: https://php.sdk.modelcontextprotocol.io/api/

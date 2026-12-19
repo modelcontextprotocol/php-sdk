@@ -215,7 +215,7 @@ The algorithm can be `RS256`, `RS384`, `RS512`, `ES256`, `ES256K` or `ES384`. Us
 ## Using an Enterprise Identity
 
 !!! warning "Experimental"
-    Cross-app access is based on a draft specification. It has only been tested against the MCP conformance suite, not against a real identity provider yet, so its API may still change.
+    Cross-app access implements the Enterprise-Managed Authorization extension. The extension is stable, but the ID-JAG token it uses is still an IETF draft, and identity providers implement different revisions of it. The SDK has only been tested against the MCP conformance suite, not against a real identity provider yet, so its API may still change.
 
 If your users already signed in at a company identity provider, they don't need to approve each MCP server. With cross-app access, the client exchanges their identity token for a grant for one MCP server. It then gets the access token with this grant:
 
