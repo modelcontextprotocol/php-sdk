@@ -34,8 +34,8 @@ Two kinds of code are not covered:
   release.
 - Code tagged `@experimental` follows the rules of
   [Symfony's experimental features](https://symfony.com/doc/current/contributing/code/experimental.html). It can
-  change or be removed in any release. The SDK uses it for features that are still drafts in the MCP
-  specification, for example some protocol extensions.
+  change or be removed in any release. The tag is meant for features whose specification can still change,
+  for example protocol extensions that the specification doesn't list as Stable yet.
 
 ## Deprecations
 

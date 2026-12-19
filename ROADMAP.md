@@ -21,16 +21,18 @@ All planned breaking changes land before the first beta. A breaking change that 
   ([#778](https://github.com/modelcontextprotocol/php-sdk/issues/778),
   [#782](https://github.com/modelcontextprotocol/php-sdk/issues/782))
 - [ ] Split the transport API into a public `TransportInterface` and an internal part for fibers and callbacks
+  ([SEP-3498](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3498))
 - [ ] Generate tool schemas with `symfony/json-schema`
-  ([#13](https://github.com/modelcontextprotocol/php-sdk/issues/13),
-  [#356](https://github.com/modelcontextprotocol/php-sdk/issues/356),
+  ([#356](https://github.com/modelcontextprotocol/php-sdk/issues/356),
   [#740](https://github.com/modelcontextprotocol/php-sdk/pull/740))
 - [ ] Answer invalid tool arguments with a tool error, and let session stores report failures
   ([#763](https://github.com/modelcontextprotocol/php-sdk/issues/763),
   [#809](https://github.com/modelcontextprotocol/php-sdk/issues/809))
-- [ ] Settle the client API for sending requests
+- [ ] Settle the client API for sending requests, including input-required rounds
+  ([#767](https://github.com/modelcontextprotocol/php-sdk/issues/767))
 - [ ] Mark experimental code with `@experimental`
-- [ ] Make the STDIO framing replaceable
+- [ ] Make the STDIO framing replaceable, so that HTTP/2 over STDIO can be added
+  ([SEP-3646](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3646))
 - [x] Split the SDK into the packages `mcp/schema`, `mcp/client` and `mcp/server`
   ([#489](https://github.com/modelcontextprotocol/php-sdk/issues/489))
 
@@ -57,15 +59,16 @@ Tier 1 requires more than Tier 2 in four areas:
   from resources, embedded resources in prompts, URL-mode and default values in elicitation, `ping` and
   cancellation.
 
-## Experimental features
+## Protocol extensions
 
-Protocol extensions and features that are still drafts in the specification don't count for any tier. The SDK
-adds them as experimental code, which can still change after 1.0.0.
+Protocol extensions don't count for any tier. The SDK tags an extension as `@experimental` while the
+specification lists it as Experimental or Beta, so it can still change after 1.0.0.
 
-- [x] MCP Apps (SEP-1865)
-- [ ] Tasks (SEP-2663, [#776](https://github.com/modelcontextprotocol/php-sdk/pull/776))
-- [ ] The authorization extensions ([#721](https://github.com/modelcontextprotocol/php-sdk/issues/721))
-- [ ] Skills ([#372](https://github.com/modelcontextprotocol/php-sdk/pull/372)) and groups
+- [x] MCP Apps (SEP-1865, Stable)
+- [x] OAuth client credentials and enterprise-managed authorization (Stable); announcing them as extensions is
+  still open ([#721](https://github.com/modelcontextprotocol/php-sdk/issues/721))
+- [ ] Tasks (SEP-2663, Beta, [#776](https://github.com/modelcontextprotocol/php-sdk/pull/776))
+- [ ] Skills (Beta, [#372](https://github.com/modelcontextprotocol/php-sdk/pull/372)) and groups
   ([#785](https://github.com/modelcontextprotocol/php-sdk/pull/785))
 
 ## Out of scope

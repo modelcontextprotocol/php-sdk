@@ -19,7 +19,7 @@ The SDK targets Tier 2 with its 1.0.0 release, and Tier 1 after that.
 |-------------------------|----------------------------------------------------------------------------------------------|
 | Conformance tests       | Met. The weekly runs pass every check, see [Conformance](#conformance).                      |
 | New protocol features   | Met. Revision `2026-07-28` was supported in less than a month.                               |
-| Issue triage            | **Open.** Some issues have waited more than a month for a label.                             |
+| Issue triage            | Met. Every open issue has a label.                                                           |
 | Critical bug resolution | Met. No issue with the `P0` label is open.                                                   |
 | Stable release          | **Open.** No release 1.0.0 or later yet, see the [releases][releases].                        |
 | Documentation           | Met. This documentation covers the server and the client, with [examples](examples.md).      |
