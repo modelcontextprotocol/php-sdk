@@ -42,6 +42,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 
 final class OAuthAuthenticatorTest extends TestCase
 {
@@ -368,6 +370,35 @@ final class OAuthAuthenticatorTest extends TestCase
         $authenticator->handleChallenge($rejected, $server->challenge());
 
         $this->assertSame('Bearer access-token-2', $authenticator->authenticate($this->request())->getHeaderLine('Authorization'));
+    }
+
+    #[TestDox('the first discovery of an authorization server is not logged as a change')]
+    public function testDoesNotLogAChangeOnFirstDiscovery(): void
+    {
+        $server = new FakeOAuthServer();
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{level: mixed, message: string, context: array<string, mixed>}> */
+            public array $records = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->records[] = ['level' => $level, 'message' => (string) $message, 'context' => $context];
+            }
+        };
+        $authenticator = $this->authenticator($server, logger: $logger);
+
+        $authenticator->handleChallenge($this->request(), $server->challenge());
+
+        $changes = array_values(array_filter($logger->records, static fn (array $record): bool => 'Authorization server changed' === $record['message']));
+        $this->assertSame([], $changes);
+
+        (new \ReflectionProperty(OAuthAuthenticator::class, 'issuer'))->setValue($authenticator, 'https://old.example.com');
+        $authenticator->handleChallenge($this->request(), $server->challenge());
+
+        $changes = array_values(array_filter($logger->records, static fn (array $record): bool => 'Authorization server changed' === $record['message']));
+        $this->assertSame([
+            ['level' => 'info', 'message' => 'Authorization server changed', 'context' => ['from' => 'https://old.example.com', 'to' => 'https://auth.example.com']],
+        ], $changes);
     }
 
     // The transport builds one authenticator per endpoint, but an authenticator is an
@@ -2657,6 +2688,7 @@ final class OAuthAuthenticatorTest extends TestCase
         ?AuthorizationHandlerInterface $handler = null,
         ?CredentialStorageInterface $storage = null,
         ?OAuth $configuration = null,
+        ?LoggerInterface $logger = null,
     ): OAuthAuthenticator {
         $factory = new Psr17Factory();
 
@@ -2667,6 +2699,7 @@ final class OAuthAuthenticatorTest extends TestCase
             new MetadataDiscovery($server, $factory),
             new ClientRegistrar($server, $factory, $factory),
             new TokenEndpoint($server, $factory, $factory),
+            $logger ?? new \Psr\Log\NullLogger(),
         );
     }
 
