@@ -107,8 +107,11 @@ final class OAuthAuthenticator implements AuthenticatorInterface
         }
 
         if ($metadata->issuer !== $this->issuer) {
+            if (null !== $this->issuer) {
+                $this->logger->info('Authorization server changed', ['from' => $this->issuer, 'to' => $metadata->issuer]);
+            }
+
             // Credentials of one authorization server must never reach another.
-            $this->logger->info('Authorization server changed', ['from' => $this->issuer, 'to' => $metadata->issuer]);
             $this->token = null;
             $this->requestedScopes = [];
             $this->offlineAccessRefused = false;
