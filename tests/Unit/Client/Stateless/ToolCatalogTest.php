@@ -100,6 +100,24 @@ final class ToolCatalogTest extends TestCase
         $this->assertTrue($catalog->isRejected('deploy'));
     }
 
+    #[TestDox('an annotation ending in a newline drops the tool instead of reaching a header')]
+    public function testAnnotationWithTrailingNewlineDropsTheTool(): void
+    {
+        $catalog = new ToolCatalog();
+
+        $usable = $catalog->record([[
+            'name' => 'search',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => ['region' => ['type' => 'string', 'x-mcp-header' => "Region\n"]],
+            ],
+        ]]);
+
+        $this->assertSame([], $usable);
+        $this->assertTrue($catalog->isRejected('search'));
+        $this->assertSame([], $catalog->headersFor('search', ['region' => 'eu']));
+    }
+
     #[TestDox('a later listing replaces what was known about a tool')]
     public function testRelistingReplacesTheVerdict(): void
     {

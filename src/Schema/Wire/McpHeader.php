@@ -141,7 +141,8 @@ final class McpHeader
             }
 
             // RFC 9110 tchar; excludes CR, LF and every other control character.
-            if (1 !== preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/', $name)) {
+            // D: without it, $ also matches before a final "\n", letting "Region\n" through.
+            if (1 !== preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/D', $name)) {
                 return \sprintf('"%s" is not a valid HTTP field name', $name);
             }
 

@@ -9,6 +9,10 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 * Publish `Mcp\Schema`, `Mcp\Client` and `Mcp\Server` as the separate packages `mcp/schema`, `mcp/client` and `mcp/server`; `mcp/sdk` still contains all three
 
+### Schema
+
+* Fix `x-mcp-header` annotations ending in a newline being accepted as HTTP field names.
+
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
