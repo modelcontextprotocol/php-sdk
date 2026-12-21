@@ -33,6 +33,9 @@ upstream publishes new scenarios.
 composer require mcp/sdk
 ```
 
+If you need only one side, install [`mcp/server`](https://packagist.org/packages/mcp/server) or
+[`mcp/client`](https://packagist.org/packages/mcp/client) instead; both build on [`mcp/schema`](https://packagist.org/packages/mcp/schema).
+
 ## Build a server
 
 A server is a plain PHP class plus a few lines of wiring:
@@ -114,7 +117,8 @@ The full documentation is published at **[php.sdk.modelcontextprotocol.io](https
 - **[Clients](docs/client/index.md)** — Client SDK for connecting to and communicating with MCP servers
 - **[Protocol versions](docs/protocol-versions.md)** — The two protocol eras, and what revision `2026-07-28` changed
 - **[Advanced](docs/advanced/index.md)** — Events, protocol extensions (including MCP Apps), and custom message handlers
-- **[Deprecation policy](docs/deprecation-policy.md)** — How deprecated features are handled
+- **[Versioning and deprecations](docs/deprecation-policy.md)** — Which changes a release can contain, and how deprecated features are handled
+- **[Dependency update policy](docs/dependency-policy.md)** — Supported PHP and package versions, and how they are updated
 - **[SDK tier target](docs/sdk-tier.md)** — Where the SDK stands on the MCP SDK tiers
 - **[Examples](docs/examples.md)** — Runnable server and client examples
 - **[API Reference](https://php.sdk.modelcontextprotocol.io/api/)** — Generated class reference

@@ -5,6 +5,10 @@ All notable changes to `mcp/sdk` will be documented in this file.
 0.11.0
 ------
 
+### General
+
+* Publish `Mcp\Schema`, `Mcp\Client` and `Mcp\Server` as the separate packages `mcp/schema`, `mcp/client` and `mcp/server`; `mcp/sdk` still contains all three
+
 ### Client
 
 * Preserve JSON types in tool results' `structuredContent`: JSON objects now decode to `stdClass` instead of associative arrays, including nested objects. JSON arrays remain PHP arrays. The response envelope and content blocks are unchanged; `hasStructuredContent()` still distinguishes explicit `null` from an omitted field.

@@ -1,9 +1,15 @@
 version: 2
 updates:
   - package-ecosystem: composer
-    directory: /
+    directories:
+      - /
+      - /src/Schema
+      - /src/Client
+      - /src/Server
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: mcp/*
 
   - package-ecosystem: github-actions
     directory: /
