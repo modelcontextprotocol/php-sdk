@@ -55,6 +55,7 @@ nav:
       - advanced/index.md
       - Events: advanced/events.md
       - Protocol extensions: advanced/extensions.md
+      - Server Cards: advanced/server-cards.md
       - Custom message handlers: advanced/custom-handlers.md
   - Project:
       - Versioning and deprecations: deprecation-policy.md

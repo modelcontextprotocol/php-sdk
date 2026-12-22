@@ -14,6 +14,8 @@ services:
 
   php-fpm:
     image: mirror.gcr.io/library/php:8.4-fpm-alpine
+    environment:
+      CONFORMANCE_PORT: "${CONFORMANCE_PORT:-8000}"
     volumes:
       - ../../..:/app:ro
       - ../sessions:/app/tests/Conformance/sessions
