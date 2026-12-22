@@ -57,14 +57,21 @@ class ResourceTemplateReference extends ElementReference
         return 1 === preg_match($this->uriTemplateRegex, $uri);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Values are percent-decoded, as RFC 6570 simple expansion encodes them:
+     * "time://Europe%2FBerlin" against "time://{timezone}" yields "Europe/Berlin".
+     *
+     * @return array<string, mixed>
+     */
     public function extractVariables(string $uri): array
     {
         $matches = [];
 
         preg_match($this->uriTemplateRegex, $uri, $matches);
 
-        return array_filter($matches, fn ($key) => \in_array($key, $this->variableNames), \ARRAY_FILTER_USE_KEY);
+        $variables = array_filter($matches, fn ($key) => \in_array($key, $this->variableNames), \ARRAY_FILTER_USE_KEY);
+
+        return array_map(rawurldecode(...), $variables);
     }
 
     /**
