@@ -45,8 +45,8 @@ class Psr16SessionStore implements SessionStoreInterface
     {
         try {
             return $this->cache->get($this->getKey($id), false);
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $e) {
+            throw new SessionStoreException(\sprintf('Session store is unavailable: %s', $e->getMessage()), previous: $e);
         }
     }
 
@@ -54,8 +54,8 @@ class Psr16SessionStore implements SessionStoreInterface
     {
         try {
             return $this->cache->set($this->getKey($id), $data, $this->ttl);
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $e) {
+            throw new SessionStoreException(\sprintf('Session store is unavailable: %s', $e->getMessage()), previous: $e);
         }
     }
 
@@ -63,8 +63,8 @@ class Psr16SessionStore implements SessionStoreInterface
     {
         try {
             return $this->cache->delete($this->getKey($id));
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $e) {
+            throw new SessionStoreException(\sprintf('Session store is unavailable: %s', $e->getMessage()), previous: $e);
         }
     }
 
