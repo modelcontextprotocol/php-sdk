@@ -11,9 +11,7 @@
 
 namespace Mcp\Server\Experimental\ServerCard;
 
-use Mcp\Schema\Exception\InvalidArgumentException as SchemaInvalidArgumentException;
 use Mcp\Schema\Experimental\ServerCard\AiCatalog;
-use Mcp\Schema\Experimental\ServerCard\DiscoveryUrl;
 use Mcp\Schema\Experimental\ServerCard\ServerCard;
 use Mcp\Server\Exception\InvalidArgumentException;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -36,12 +34,7 @@ final class ServerCardDiscovery
 
     public function __construct(ServerCard $card, string $endpoint, string $identifier, bool $inline = false)
     {
-        try {
-            $origin = DiscoveryUrl::origin($endpoint, allowLoopbackHttp: true);
-        } catch (SchemaInvalidArgumentException $e) {
-            throw new InvalidArgumentException($e->getMessage(), previous: $e);
-        }
-
+        $origin = self::origin($endpoint);
         if ('' === trim($identifier)) {
             throw new InvalidArgumentException('The Server Card catalog identifier must not be empty.');
         }
@@ -93,6 +86,24 @@ final class ServerCardDiscovery
         }
 
         return $response->withHeader('Content-Type', $mediaType)->withBody($streams->createStream($json));
+    }
+
+    private static function origin(string $endpoint): string
+    {
+        $parts = parse_url($endpoint);
+        if (!\is_array($parts) || !isset($parts['scheme'], $parts['host']) || isset($parts['user']) || isset($parts['fragment'])) {
+            throw new InvalidArgumentException('The Server Card endpoint must be an absolute URL without credentials or a fragment.');
+        }
+
+        $scheme = strtolower($parts['scheme']);
+        $host = strtolower($parts['host']);
+        if ('https' !== $scheme && !('http' === $scheme && \in_array($host, ['localhost', '127.0.0.1', '[::1]'], true))) {
+            throw new InvalidArgumentException('The Server Card endpoint must use HTTPS except on loopback.');
+        }
+
+        $port = $parts['port'] ?? null;
+
+        return $scheme.'://'.$host.(null === $port || $port === ('https' === $scheme ? 443 : 80) ? '' : ':'.$port);
     }
 
     private static function matches(string $condition, string $etag): bool

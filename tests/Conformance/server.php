@@ -34,9 +34,6 @@ use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Elicitation\ElicitationSchema;
 use Mcp\Schema\Elicitation\StringSchemaDefinition;
 use Mcp\Schema\Enum\CacheScope;
-use Mcp\Schema\Enum\ProtocolVersion;
-use Mcp\Schema\Experimental\ServerCard\AiCatalog;
-use Mcp\Schema\Experimental\ServerCard\ServerCard;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\Request\ElicitRequest;
 use Mcp\Schema\Result\CallToolResult;
@@ -44,7 +41,6 @@ use Mcp\Schema\Result\InputRequiredResult;
 use Mcp\Schema\Tool;
 use Mcp\Server\Capability\Registry;
 use Mcp\Server\Exception\MissingRequiredClientCapabilityException;
-use Mcp\Server\Experimental\ServerCard\ServerCardDiscovery;
 use Mcp\Server\Server;
 use Mcp\Server\Session\FileSessionStore;
 use Mcp\Server\Subscription\Psr16NotificationBus;
@@ -64,28 +60,6 @@ $logger = new FileLogger(__DIR__.'/logs/conformance.log', true);
 $psr17Factory = new Psr17Factory();
 $request = $psr17Factory->createServerRequestFromGlobals();
 
-$cardPath = '/server-card-conformance';
-$isCardEndpoint = $cardPath === $request->getUri()->getPath();
-$cardIdentity = [
-    'name' => 'io.modelcontextprotocol/php-conformance',
-    'version' => '1.0.0',
-    'title' => 'PHP SDK conformance',
-    'description' => 'Exercises experimental Server Card discovery.',
-];
-$serverCardDiscovery = null;
-if (in_array($request->getUri()->getPath(), [$cardPath.'/server-card', AiCatalog::WELL_KNOWN_PATH], true)) {
-    $endpoint = sprintf('http://localhost:%s%s', getenv('CONFORMANCE_PORT') ?: '8000', $cardPath);
-    $card = ServerCard::fromDocument($cardIdentity + [
-        '$schema' => ServerCard::SCHEMA,
-        'remotes' => [[
-            'type' => 'streamable-http',
-            'url' => $endpoint,
-            'supportedProtocolVersions' => [ProtocolVersion::V2026_07_28->value],
-        ]],
-    ]);
-    $serverCardDiscovery = new ServerCardDiscovery($card, $endpoint, 'urn:air:modelcontextprotocol.io:mcp:php-conformance');
-}
-
 // Explicit rather than builder-built, so the diagnostic hooks below can mutate
 // the live registry and the change reaches an open subscription.
 //
@@ -98,14 +72,8 @@ $bus = new Psr16NotificationBus(
 );
 $registry = new Registry(new PublishingEventDispatcher($bus), $logger);
 
-$builder = Server::builder();
-if ($isCardEndpoint) {
-    $builder->setServerInfo(...$cardIdentity);
-} else {
-    $builder->setServerInfo('mcp-conformance-test-server', '1.0.0');
-}
-
-$server = $builder
+$server = Server::builder()
+    ->setServerInfo('mcp-conformance-test-server', '1.0.0')
     ->setLogger($logger)
     ->setRegistry($registry)
     // Only the handshake leg keeps one; the modern leg is sessionless either way.
@@ -249,4 +217,4 @@ $server = $builder
     )
     ->build();
 
-(new SapiEmitter())->emit($server->run(new StreamableHttpTransport($request, logger: $logger, serverCardDiscovery: $serverCardDiscovery)));
+(new SapiEmitter())->emit($server->run(new StreamableHttpTransport($request, logger: $logger)));

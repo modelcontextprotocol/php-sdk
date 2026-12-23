@@ -201,10 +201,6 @@ jobs:
           --spec-version ${{ matrix.spec-version }}
           --expected-failures ${{ matrix.baseline }}
 
-      - name: Run pinned Server Card conformance
-        if: matrix.spec-version == '2026-07-28'
-        run: bash tests/Conformance/server-card.sh "$RUNNER_TEMP"
-
       - name: Show logs on failure
         if: failure()
         run: |

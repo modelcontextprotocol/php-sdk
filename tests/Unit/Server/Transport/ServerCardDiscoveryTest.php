@@ -14,6 +14,7 @@ namespace Mcp\Tests\Unit\Server\Transport;
 use Mcp\Schema\Exception\InvalidArgumentException;
 use Mcp\Schema\Experimental\ServerCard\AiCatalog;
 use Mcp\Schema\Experimental\ServerCard\ServerCard;
+use Mcp\Server\Exception\InvalidArgumentException as ServerInvalidArgumentException;
 use Mcp\Server\Experimental\ServerCard\ServerCardDiscovery;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -90,6 +91,21 @@ final class ServerCardDiscoveryTest extends TestCase
         yield [['name' => 'invalid name']];
         yield [['packages' => []]];
         yield [['remotes' => [['type' => 'stdio', 'url' => 'https://mcp.example/mcp']]]];
+    }
+
+    #[DataProvider('invalidEndpoints')]
+    public function testRejectsEndpointsThatAreNotPublicHttps(string $endpoint): void
+    {
+        $this->expectException(ServerInvalidArgumentException::class);
+        new ServerCardDiscovery(self::card(), $endpoint, 'weather');
+    }
+
+    /** @return iterable<array{string}> */
+    public static function invalidEndpoints(): iterable
+    {
+        yield ['/mcp'];
+        yield ['http://mcp.example/mcp'];
+        yield ['https://user@mcp.example/mcp'];
     }
 
     /** @param array<string, mixed> $fields */
