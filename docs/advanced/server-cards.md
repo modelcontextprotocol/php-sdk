@@ -33,32 +33,3 @@ the catalog without serving a separate card route. The discovery routes are
 public and run outside the MCP middleware stack. Do not put credentials or
 private endpoints in the card; use HTTPS in production and apply any host-level
 rate limits at the edge.
-
-## Discover cards
-
-Pass a dedicated PSR-18 client configured to verify HTTPS certificates, return
-redirect responses unchanged, and send no credentials, along with a PSR-17
-request factory:
-
-```php
-use Mcp\Client\Experimental\ServerCard\ServerCardClient;
-
-$discovery = new ServerCardClient($unauthenticatedHttpClient, $requestFactory);
-foreach ($discovery->fetchCatalog('https://example.com') as $entry) {
-    $result = $discovery->resolve($entry);
-    $card = $result->advisoryDocument();
-}
-```
-
-Only fetch URLs allowed by your application's outbound network policy; entries
-can point to other domains. To revalidate a hosted card after its `cacheControl`
-lifetime, pass the previous result to `fetchCard()` or `resolve()`. The SDK sends
-its ETag for the same URL and reuses the card on `304`.
-
-The advisory document excludes `extensionsInfo`. Access it through
-`trustedExtensionsInfo($remoteIndex, $variables)` using the same template
-substitutions that you will use to connect. It returns nothing for inline cards
-or for a remote that does not share the hosted card's HTTPS origin. The SDK
-does not follow redirects or use card data to configure the MCP client
-automatically. Always prefer live discovery or handshake data where it
-disagrees with the card.

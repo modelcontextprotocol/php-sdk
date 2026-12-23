@@ -68,8 +68,10 @@ final class ServerCardDiscoveryTest extends TestCase
     {
         $discovery = new ServerCardDiscovery(self::card(), 'https://mcp.example/mcp', 'weather', inline: true);
         $response = self::request('GET', AiCatalog::WELL_KNOWN_PATH, $discovery);
-        $entries = AiCatalog::serverCardEntries(json_decode((string) $response->getBody(), flags: \JSON_THROW_ON_ERROR));
-        $this->assertEquals(self::card(), $entries[0]['data'] ?? null);
+        $this->assertJsonStringEqualsJsonString(
+            json_encode(['specVersion' => '1.0', 'entries' => [['identifier' => 'weather', 'type' => ServerCard::MEDIA_TYPE, 'data' => self::card()]]], \JSON_THROW_ON_ERROR),
+            (string) $response->getBody(),
+        );
         $this->assertFalse(self::request('GET', '/mcp/server-card', $discovery)->hasHeader('ETag'));
     }
 
