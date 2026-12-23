@@ -13,6 +13,10 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 * Fix const validation errors always reporting the expected value as null.
 
+### Client
+
+* Log "Authorization server changed" only when a known authorization server is replaced, not on the first discovery.
+
 0.10.0
 ------
 
