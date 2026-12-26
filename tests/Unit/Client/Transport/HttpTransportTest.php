@@ -647,6 +647,55 @@ final class HttpTransportTest extends TestCase
         $this->assertSame(['hello', 'world'], $messages);
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function coalescedEventEndings(): iterable
+    {
+        yield 'LF' => ["\n"];
+        yield 'CRLF' => ["\r\n"];
+        yield 'CR' => ["\r"];
+    }
+
+    #[DataProvider('coalescedEventEndings')]
+    #[TestDox('notifications and a tool result read together each fit under the SSE buffer cap ($_dataName)')]
+    public function testCoalescedEventsFitWithinTheCap(string $eol): void
+    {
+        $httpClient = new RecordingHttpClient(function (array $message) use ($eol): ?ResponseInterface {
+            if ('tools/call' !== ($message['method'] ?? null)) {
+                return null;
+            }
+
+            $body = '';
+            foreach ([
+                ['jsonrpc' => '2.0', 'method' => 'notifications/message', 'params' => ['level' => 'info', 'data' => 'first']],
+                ['jsonrpc' => '2.0', 'method' => 'notifications/message', 'params' => ['level' => 'info', 'data' => 'second']],
+                ['jsonrpc' => '2.0', 'id' => $message['id'], 'result' => ['content' => [['type' => 'text', 'text' => 'done']]]],
+            ] as $event) {
+                $frame = 'data: '.json_encode($event, \JSON_THROW_ON_ERROR).$eol.$eol;
+                $this->assertLessThanOrEqual(128, \strlen($frame));
+                $body .= $frame;
+            }
+            $this->assertGreaterThan(128, \strlen($body));
+
+            return new Response(200, ['Content-Type' => 'text/event-stream'], $body);
+        });
+        $received = [];
+        $client = Client::builder()
+            ->setClientInfo('test', '1')
+            ->setProtocolVersion(ProtocolVersion::V2025_11_25)
+            ->addNotificationHandler(new LoggingNotificationHandler(static function (LoggingMessageNotification $notification) use (&$received): void {
+                $received[] = $notification->data;
+            }))
+            ->build();
+        $client->connect($this->createTransport(maxSseBufferBytes: 128, httpClient: $httpClient));
+
+        try {
+            $this->assertSame('done', $client->callTool('status')->content[0]->text ?? null);
+            $this->assertSame(['first', 'second'], $received);
+        } finally {
+            $client->disconnect();
+        }
+    }
+
     #[TestDox('an interrupted SSE request resumes with its latest event ID after the server retry delay')]
     public function testReconnectsWithLatestEventIdAfterServerDelay(): void
     {

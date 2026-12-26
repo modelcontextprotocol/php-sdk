@@ -902,16 +902,27 @@ class HttpTransport extends BaseTransport implements HeaderAwareTransportInterfa
         $chunk = $stream->eof() ? '' : $stream->read($length);
         $read = \strlen($chunk);
 
-        if (!$parser->append($chunk)) {
-            $onOverflow(\sprintf('buffered %d bytes without a complete event, exceeding the %d byte limit', $parser->bufferedBytes() + \strlen($chunk), $parser->maxBufferBytes));
-            $parser->reset();
+        $offset = 0;
+        do {
+            $part = substr($chunk, $offset, max(1, $parser->maxBufferBytes - $parser->bufferedBytes()));
+            $offset += \strlen($part);
 
-            return true;
-        }
+            if (!$parser->append($part)) {
+                $onOverflow(\sprintf('buffered %d bytes without a complete event, exceeding the %d byte limit', $parser->bufferedBytes() + \strlen($part), $parser->maxBufferBytes));
+                $parser->reset();
 
-        while (null !== ($event = $parser->next())) {
-            $onEvent($event);
-        }
+                return true;
+            }
+
+            while (null !== ($event = $parser->next())) {
+                $onEvent($event);
+
+                if (($parser === $this->sseParser && $stream !== $this->activeStream)
+                    || ($parser === $this->listenParser && $stream !== $this->listenStream)) {
+                    return true;
+                }
+            }
+        } while ($offset < $read);
 
         return $stream->eof();
     }

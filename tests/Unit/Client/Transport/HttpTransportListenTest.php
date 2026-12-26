@@ -165,6 +165,32 @@ final class HttpTransportListenTest extends TestCase
         $client->disconnect();
     }
 
+    #[TestDox('notifications on the listening stream each fit under the cap when read together')]
+    public function testCoalescedListenEventsFitWithinTheCap(): void
+    {
+        $received = [];
+        $server = new FakeListeningServer(rootsOnGet: false);
+        $client = $this->client($server, listen: true, maxSseBufferBytes: 128, onNotification: static function (string $method) use (&$received): void {
+            $received[] = $method;
+        });
+        $methods = ['notifications/tools/list_changed', 'notifications/resources/list_changed', 'notifications/prompts/list_changed'];
+        $body = '';
+        foreach ($methods as $method) {
+            $frame = 'data: '.json_encode(['jsonrpc' => '2.0', 'method' => $method], \JSON_THROW_ON_ERROR)."\n\n";
+            $this->assertLessThanOrEqual(128, \strlen($frame));
+            $body .= $frame;
+        }
+        $this->assertGreaterThan(128, \strlen($body));
+        fwrite($server->getStream(), $body);
+
+        try {
+            $this->assertSame('hello', $this->echo($client, 'hello', 'echo-json'));
+            $this->assertSame($methods, $received);
+        } finally {
+            $client->disconnect();
+        }
+    }
+
     #[TestDox('a listening stream failing to read is closed, without losing the result of a request answered with plain JSON')]
     public function testListenStreamReadFailureKeepsTheResult(): void
     {
