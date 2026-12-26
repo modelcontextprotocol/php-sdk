@@ -46,13 +46,8 @@ final class InMemoryNotificationBus implements NotificationBusInterface
 
     public function publish(Notification $notification): void
     {
-        $this->entries[$this->next] = $notification;
+        $this->entries[$this->next % $this->backlog] = $notification;
         ++$this->next;
-
-        // A stream that went away must not make this grow forever.
-        if (\count($this->entries) > $this->backlog) {
-            $this->entries = \array_slice($this->entries, -$this->backlog, preserve_keys: true);
-        }
     }
 
     public function cursor(): int
@@ -64,7 +59,7 @@ final class InMemoryNotificationBus implements NotificationBusInterface
     {
         $found = [];
         for ($sequence = max($cursor, $this->next - \count($this->entries)); $sequence < $this->next; ++$sequence) {
-            $found[] = $this->entries[$sequence];
+            $found[] = $this->entries[$sequence % $this->backlog];
         }
 
         return [$found, $this->next];
