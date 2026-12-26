@@ -13,6 +13,10 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 * Fix const validation errors always reporting the expected value as null.
 
+### Schema
+
+* Fix `LoggingMessageNotification` JSON-encoding a `data` that is not a string: a parsed `notifications/message` now keeps the value the peer sent, so an object stays an array instead of becoming a JSON string.
+
 0.10.0
 ------
 
