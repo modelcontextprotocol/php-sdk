@@ -29,7 +29,9 @@ final class Json
         }
 
         foreach ($value as $key => $member) {
-            $value[$key] = self::objectsToArrays($member);
+            if (\is_array($member) || $member instanceof \stdClass) {
+                $value[$key] = self::objectsToArrays($member);
+            }
         }
 
         return $value;
