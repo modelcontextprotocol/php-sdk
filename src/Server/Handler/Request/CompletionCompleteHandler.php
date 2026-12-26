@@ -74,7 +74,9 @@ final class CompletionCompleteHandler implements RequestHandlerInterface
                 if (!class_exists($provider)) {
                     return Error::forInternalError('Invalid completion provider', $request->getId());
                 }
-                $provider = $this->container?->has($provider) ? $this->container->get($provider) : new $provider();
+                $provider = null !== $this->container && ($this->container->has($provider) || (new \ReflectionClass($provider))->getConstructor()?->getNumberOfRequiredParameters() > 0)
+                    ? $this->container->get($provider)
+                    : new $provider();
             }
 
             if (!$provider instanceof ProviderInterface) {

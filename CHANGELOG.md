@@ -12,6 +12,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* Ask the container for handler and completion provider classes whose constructor has required parameters, even when `has()` returns false, so autowiring containers such as Laravel's can build them.
 
 0.10.0
 ------

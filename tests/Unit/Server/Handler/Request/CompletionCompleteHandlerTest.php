@@ -25,6 +25,7 @@ use Mcp\Server\Session\SessionInterface;
 use Mcp\Tests\Unit\Server\Capability\Attribute\CompletionProviderFixture;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
 class CompletionCompleteHandlerTest extends TestCase
@@ -82,6 +83,35 @@ class CompletionCompleteHandlerTest extends TestCase
         $this->assertEquals(new CompletionCompleteResult(['alpha'], 1, false), $response->result);
     }
 
+    public function testAsksTheContainerForAProviderWithConstructorDependenciesWhenHasIsFalse(): void
+    {
+        $uri = 'file://users/alice';
+        $request = $this->createCompletionRequest($uri, ['name' => 'id', 'value' => 'al']);
+
+        $templateReference = new ResourceTemplateReference(
+            new ResourceTemplate('file://users/{id}', 'user'),
+            static fn () => null,
+            ['id' => DependentCompletionProviderFixture::class],
+        );
+
+        $this->registry
+            ->method('getResource')
+            ->with($uri)
+            ->willReturn($templateReference);
+
+        $container = $this->createMock(ContainerInterface::class);
+        $container->method('has')->willReturn(false);
+        $container->expects($this->once())
+            ->method('get')
+            ->with(DependentCompletionProviderFixture::class)
+            ->willReturn(new DependentCompletionProviderFixture(new CompletionProviderFixture()));
+
+        $response = (new CompletionCompleteHandler($this->registry, $container))->handle($request, $this->session);
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertEquals(new CompletionCompleteResult(['alpha'], 1, false), $response->result);
+    }
+
     public function testLogsProviderFailureBeforeReturningInternalError(): void
     {
         $uri = 'file://users/alice';
@@ -132,5 +162,17 @@ class CompletionCompleteHandlerTest extends TestCase
                 'argument' => $argument,
             ],
         ]);
+    }
+}
+
+class DependentCompletionProviderFixture implements ProviderInterface
+{
+    public function __construct(private readonly ProviderInterface $inner)
+    {
+    }
+
+    public function getCompletions(string $currentValue): array
+    {
+        return $this->inner->getCompletions($currentValue);
     }
 }
