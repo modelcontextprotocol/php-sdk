@@ -282,7 +282,13 @@ class Protocol
         // existing session and an unknown session id is refused by resolveSession(), so neither
         // needs the lock. The session is looked up again under the lock, as it may have ended
         // while this request waited.
-        $takesLock = null !== $sessionId && null !== $this->sessionLock && !$message instanceof InitializeRequest && $this->sessionManager->exists($sessionId);
+        try {
+            $takesLock = null !== $sessionId && null !== $this->sessionLock && !$message instanceof InitializeRequest && $this->sessionManager->exists($sessionId);
+        } catch (SessionStoreException $e) {
+            $this->refuseUnavailableStore($transport, $sessionId, self::findResponseId($input), $e);
+
+            return;
+        }
 
         if ($takesLock) {
             // Who opened the session is checked before waiting for the lock too, so that another

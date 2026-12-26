@@ -12,6 +12,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* Fix an unreachable session store being answered with `500`, or a client response with an empty `202`, instead of `503` when a session lock is set.
 
 0.10.0
 ------

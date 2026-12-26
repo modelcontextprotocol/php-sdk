@@ -17,6 +17,7 @@ use Mcp\Schema\JsonRpc\Response;
 use Mcp\Schema\MessageFactory;
 use Mcp\Schema\Request\PingRequest;
 use Mcp\Server\Exception\SessionLockException;
+use Mcp\Server\Exception\SessionStoreException;
 use Mcp\Server\Handler\Request\PingHandler;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
 use Mcp\Server\Protocol;
@@ -291,6 +292,36 @@ final class ProtocolSessionLockTest extends TestCase
         $protocol->processInput($transport, '{"jsonrpc":"2.0","id":1000,"result":{}}', Uuid::v4());
 
         $this->assertSame([], $transport->sent);
+    }
+
+    /**
+     * @return iterable<string, array{string, int|null}>
+     */
+    public static function provideInputsForAnUnavailableStore(): iterable
+    {
+        yield 'a request' => ['{"jsonrpc":"2.0","id":1,"method":"ping"}', 1];
+        yield 'a client response' => ['{"jsonrpc":"2.0","id":1000,"result":{"action":"accept"}}', null];
+    }
+
+    #[DataProvider('provideInputsForAnUnavailableStore')]
+    #[TestDox('a session store that is down before the lock is taken is answered with 503, so the client retries')]
+    public function testUnavailableStoreIsRefusedWithoutTakingTheLock(string $input, ?int $expectedId): void
+    {
+        $sessionManager = $this->createMock(SessionManagerInterface::class);
+        $sessionManager->method('exists')->willThrowException(new SessionStoreException('store down'));
+        $protocol = new Protocol([new PingHandler()], [], MessageFactory::make(), $sessionManager, sessionLock: new RecordingSessionLock($this->log));
+        $transport = new RecordingTransport();
+
+        $protocol->processInput($transport, $input, Uuid::v4());
+
+        $this->assertSame([], $this->log);
+        $this->assertCount(1, $transport->sent);
+        $this->assertSame(503, $transport->sent[0]['context']['status_code']);
+
+        $error = json_decode($transport->sent[0]['message'], true);
+        $this->assertSame($expectedId, $error['id'] ?? null);
+        $this->assertSame(Error::INTERNAL_ERROR, $error['error']['code']);
+        $this->assertSame('Session store is unavailable.', $error['error']['message']);
     }
 
     #[TestDox('consuming the outgoing queue locks around its read and save, without waiting for the lock')]
