@@ -5,9 +5,14 @@ as static resources (URI schemes, return values, MIME types, etc.) but accept `{
 
 Only simple [RFC 6570](https://datatracker.ietf.org/doc/html/rfc6570) variable expansion
 is supported — `{var}`, one path segment each. Operators such as `{+var}`, `{#var}`,
-`{/path}`, `{?query}` and explode (`{list*}`) are not parsed, and a variable's value
-cannot contain `/`. The SDK doesn't reject a template that uses them: it lists the
-template, but no real URI matches it.
+`{/path}`, `{?query}` and explode (`{list*}`) are not parsed. The SDK doesn't reject a
+template that uses them: it lists the template, but no real URI matches it.
+
+A literal `/` never matches a variable. Clients send reserved characters percent-encoded,
+and the SDK decodes each value before it reaches your handler: with the template
+`time://{timezone}`, the URI `time://Europe%2FBerlin` calls the handler with `Europe/Berlin`.
+A decoded value can therefore contain `/` or `..`: treat it as untrusted input, and validate it
+before you build a file path or a query from it.
 
 ```php
 use Mcp\Server\Capability\Attribute\McpResourceTemplate;

@@ -12,6 +12,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* [BC Break] Percent-decode resource template variables before they reach the handler: `time://Europe%2FBerlin` now gives `Europe/Berlin` for the template `time://{timezone}`. Handlers that called `rawurldecode()` themselves should drop it, or values with a literal `%` get decoded twice.
 
 0.10.0
 ------
