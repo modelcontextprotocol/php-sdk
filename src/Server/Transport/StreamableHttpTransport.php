@@ -17,6 +17,7 @@ use Mcp\Schema\JsonRpc\Error;
 use Mcp\Server\Authorization\AccessToken;
 use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Exception\SessionStoreException;
+use Mcp\Server\Experimental\ServerCard\ServerCardDiscovery;
 use Mcp\Server\Stateless\StatelessProtocol;
 use Mcp\Server\Transport\Http\Middleware\CorsMiddleware;
 use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
@@ -111,6 +112,7 @@ class StreamableHttpTransport extends BaseTransport implements StatelessAwareTra
         ?LoggerInterface $logger = null,
         ?iterable $middleware = null,
         private readonly int $maxBodyBytes = self::DEFAULT_MAX_BODY_BYTES,
+        private readonly ?ServerCardDiscovery $serverCardDiscovery = null,
     ) {
         parent::__construct($logger);
 
@@ -224,6 +226,10 @@ class StreamableHttpTransport extends BaseTransport implements StatelessAwareTra
 
     public function listen(): ResponseInterface
     {
+        if (null !== $response = $this->serverCardDiscovery?->respond($this->request, $this->responseFactory, $this->streamFactory)) {
+            return $response;
+        }
+
         $handler = new MiddlewareRequestHandler(
             $this->middleware ??= self::defaultMiddleware(),
             \Closure::fromCallable([$this, 'handleRequest']),

@@ -1,0 +1,75 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$comment": "Validation constraints adapted from modelcontextprotocol/ext-server-card (Apache-2.0), schema.json at 28db12c9.",
+    "type": "object",
+    "required": ["$schema", "description", "name", "version"],
+    "not": {"required": ["packages"]},
+    "properties": {
+        "$schema": {"const": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json"},
+        "description": {"type": "string", "minLength": 1, "maxLength": 100},
+        "name": {"type": "string", "minLength": 3, "maxLength": 200, "pattern": "^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$"},
+        "version": {"type": "string", "maxLength": 255},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100},
+        "websiteUrl": {"type": "string", "format": "uri"},
+        "_meta": {"type": "object"},
+        "icons": {"type": "array", "items": {"$ref": "#/$defs/Icon"}},
+        "repository": {"$ref": "#/$defs/Repository"},
+        "remotes": {"type": "array", "items": {"$ref": "#/$defs/Remote"}}
+    },
+    "$defs": {
+        "Icon": {
+            "type": "object",
+            "required": ["src"],
+            "properties": {
+                "src": {"type": "string", "format": "uri"},
+                "mimeType": {"type": "string"},
+                "sizes": {"type": "array", "items": {"type": "string"}},
+                "theme": {"enum": ["light", "dark"]}
+            }
+        },
+        "Repository": {
+            "type": "object",
+            "required": ["source", "url"],
+            "properties": {
+                "source": {"type": "string"},
+                "url": {"type": "string", "format": "uri"},
+                "id": {"type": "string"},
+                "subfolder": {"type": "string"}
+            }
+        },
+        "Remote": {
+            "type": "object",
+            "required": ["type", "url"],
+            "properties": {
+                "type": {"enum": ["sse", "streamable-http"]},
+                "url": {"type": "string", "pattern": "^(https?://[^\\s]+|\\{[a-zA-Z_][a-zA-Z0-9_]*\\}[^\\s]*)$"},
+                "supportedProtocolVersions": {"type": "array", "items": {"type": "string"}},
+                "extensionsInfo": {"type": "object", "additionalProperties": {"type": "object"}},
+                "variables": {"$ref": "#/$defs/Variables"},
+                "headers": {"type": "array", "items": {
+                    "allOf": [
+                        {"$ref": "#/$defs/Input"},
+                        {"required": ["name"], "properties": {
+                            "name": {"type": "string"},
+                            "variables": {"$ref": "#/$defs/Variables"}
+                        }}
+                    ]
+                }}
+            }
+        },
+        "Variables": {"type": "object", "additionalProperties": {"$ref": "#/$defs/Input"}},
+        "Input": {
+            "type": "object",
+            "properties": {
+                "choices": {"type": "array", "items": {"type": "string"}},
+                "default": {"type": "string"},
+                "description": {"type": "string"},
+                "format": {"enum": ["boolean", "filepath", "number", "string"]},
+                "isRequired": {"type": "boolean"},
+                "isSecret": {"type": "boolean"},
+                "placeholder": {"type": "string"},
+                "value": {"type": "string"}
+            }
+        }
+    }
+}
