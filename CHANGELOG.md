@@ -9,6 +9,10 @@ All notable changes to `mcp/sdk` will be documented in this file.
 
 * Publish `Mcp\Schema`, `Mcp\Client` and `Mcp\Server` as the separate packages `mcp/schema`, `mcp/client` and `mcp/server`; `mcp/sdk` still contains all three
 
+### Client
+
+* Strip a leading UTF-8 byte order mark from HTTP SSE streams so the first event is not lost.
+
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.

@@ -148,8 +148,18 @@ final class HttpTransportListenTest extends TestCase
         $client->disconnect();
     }
 
-    #[TestDox('a message on the listening stream arrives during a request answered with plain JSON')]
-    public function testListenStreamIsReadDuringPlainJsonRequest(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function streamPrefixProvider(): iterable
+    {
+        yield 'without a BOM' => [''];
+        yield 'with a BOM' => ["\xEF\xBB\xBF"];
+    }
+
+    #[DataProvider('streamPrefixProvider')]
+    #[TestDox('a message on the listening stream arrives during a request answered with plain JSON ($_dataName)')]
+    public function testListenStreamIsReadDuringPlainJsonRequest(string $prefix): void
     {
         $received = [];
         $server = new FakeListeningServer(rootsOnGet: false);
@@ -157,7 +167,7 @@ final class HttpTransportListenTest extends TestCase
             $received[] = $method;
         });
 
-        fwrite($server->getStream(), "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n\n");
+        fwrite($server->getStream(), $prefix."data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n\n");
 
         $client->callTool('echo-json');
         $this->assertSame(['notifications/tools/list_changed'], $received);
