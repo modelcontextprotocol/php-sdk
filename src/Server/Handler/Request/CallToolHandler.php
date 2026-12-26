@@ -12,6 +12,7 @@
 namespace Mcp\Server\Handler\Request;
 
 use Mcp\Schema\Content\TextContent;
+use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Enum\StructuredContent;
 use Mcp\Schema\JsonRpc\Error;
 use Mcp\Schema\JsonRpc\Request;
@@ -123,19 +124,8 @@ final class CallToolHandler implements RequestHandlerInterface
                     ? [new TextContent(json_encode($structuredContent, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE))]
                     : $reference->formatResult($result);
                 $result = new CallToolResult($content, structuredContent: $structuredContent);
-            } elseif ($protocolVersion->requiresObjectStructuredContent()
-                && $result->hasStructuredContent()
-                && !self::isJsonObject($result->structuredContent)
-            ) {
-                // A tool building its own `CallToolResult` bypasses the extraction
-                // rules on purpose, so the value is sent as it was set — but before
-                // SEP-2106 only a JSON object is valid here, whether the value is a
-                // list or a scalar, and clients may reject it.
-                $this->logger->warning('Tool returned a "CallToolResult" whose "structuredContent" is not a JSON object, which the negotiated protocol revision requires; sending it unchanged.', [
-                    'name' => $toolName,
-                    'protocol_version' => $protocolVersion->value,
-                    'structured_content_type' => get_debug_type($result->structuredContent),
-                ]);
+            } else {
+                $this->warnAboutNonObjectStructuredContent($toolName, $protocolVersion, $result);
             }
 
             $this->logger->debug('Tool executed successfully', [
@@ -158,9 +148,14 @@ final class CallToolHandler implements RequestHandlerInterface
                 'exception' => $e,
             ]);
 
-            $errorContent = [new TextContent($e->getMessage())];
+            $errorResult = new CallToolResult(
+                [new TextContent($e->getMessage())],
+                true,
+                $e->hasStructuredContent() ? $e->structuredContent : StructuredContent::Absent,
+            );
+            $this->warnAboutNonObjectStructuredContent($toolName, $context->getProtocolVersion(), $errorResult);
 
-            return new Response($request->getId(), CallToolResult::error($errorContent));
+            return new Response($request->getId(), $errorResult);
         } catch (\Throwable $e) {
             if ($e instanceof RegistryException && $e->isInvalidParams()) {
                 $this->logger->warning('Invalid arguments for tool', ['name' => $toolName, 'exception' => $e]);
@@ -175,6 +170,22 @@ final class CallToolHandler implements RequestHandlerInterface
 
             return Error::forInternalError('Error while executing tool', $request->getId());
         }
+    }
+
+    /**
+     * Before SEP-2106 only a JSON object is valid as `structuredContent`, and clients may reject anything else.
+     */
+    private function warnAboutNonObjectStructuredContent(string $toolName, ProtocolVersion $protocolVersion, CallToolResult $result): void
+    {
+        if (!$protocolVersion->requiresObjectStructuredContent() || !$result->hasStructuredContent() || self::isJsonObject($result->structuredContent)) {
+            return;
+        }
+
+        $this->logger->warning('Tool set a "structuredContent" that is not a JSON object, which the negotiated protocol revision requires; sending it unchanged.', [
+            'name' => $toolName,
+            'protocol_version' => $protocolVersion->value,
+            'structured_content_type' => get_debug_type($result->structuredContent),
+        ]);
     }
 
     /**

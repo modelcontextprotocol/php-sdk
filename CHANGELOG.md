@@ -12,6 +12,7 @@ All notable changes to `mcp/sdk` will be documented in this file.
 ### Server
 
 * Fix const validation errors always reporting the expected value as null.
+* Add a `structuredContent` argument to `ToolCallException`, sent as the `structuredContent` of the error result.
 
 0.10.0
 ------
