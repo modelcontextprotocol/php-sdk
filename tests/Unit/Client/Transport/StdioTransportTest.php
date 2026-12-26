@@ -21,6 +21,7 @@ use Mcp\Client\State\ClientState;
 use Mcp\Client\Transport\StdioTransport;
 use Mcp\Client\Transport\TransportInterface;
 use Mcp\Schema\ClientCapabilities;
+use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Implementation;
 use Mcp\Schema\JsonRpc\Error;
 use Mcp\Schema\JsonRpc\Response;
@@ -30,6 +31,46 @@ use PHPUnit\Framework\TestCase;
 
 final class StdioTransportTest extends TestCase
 {
+    public function testClosingTheTransportDisconnectsTheClient(): void
+    {
+        $script = <<<'PHP'
+            while (false !== $line = fgets(STDIN)) {
+                $request = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                if (!isset($request['id'])) {
+                    continue;
+                }
+                $result = 'initialize' === $request['method']
+                    ? ['protocolVersion' => '2025-11-25', 'capabilities' => ['tools' => []], 'serverInfo' => ['name' => 'test-server', 'version' => '1']]
+                    : ['content' => []];
+                fwrite(STDOUT, json_encode(['jsonrpc' => '2.0', 'id' => $request['id'], 'result' => $result])."\n");
+                fflush(STDOUT);
+            }
+            PHP;
+        $transport = new StdioTransport(command: \PHP_BINARY, args: ['-r', $script]);
+        $client = Client::builder()->setProtocolVersion(ProtocolVersion::V2025_11_25)->setMaxRetries(0)->setInitTimeout(2)->setRequestTimeout(2)->build();
+
+        try {
+            $client->connect($transport);
+            $this->assertTrue($client->isConnected());
+
+            $transport->close();
+
+            $this->assertFalse($client->isConnected());
+            try {
+                $client->callTool('must-not-run');
+                $this->fail('A closed transport must require reconnecting before another call.');
+            } catch (ConnectionException $e) {
+                $this->assertSame('Client is not connected. Call connect() first.', $e->getMessage());
+            }
+
+            $client->connect($transport);
+            $client->callTool('after-reconnect');
+            $this->assertTrue($client->isConnected());
+        } finally {
+            $client->disconnect();
+        }
+    }
+
     #[TestDox('input buffer is bounded: an over-length frame without a newline is aborted')]
     public function testInputBufferIsBounded(): void
     {
