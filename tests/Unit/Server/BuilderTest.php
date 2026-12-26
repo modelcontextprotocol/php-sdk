@@ -35,7 +35,9 @@ use Mcp\Server\Handler\Request\CallToolHandler;
 use Mcp\Server\Handler\Request\InitializeHandler;
 use Mcp\Server\Protocol;
 use Mcp\Server\Server;
+use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\SessionInterface;
+use Mcp\Server\Session\SessionManager;
 use Mcp\Server\Stateless\StatelessProtocol;
 use Mcp\Server\Subscription\InMemoryNotificationBus;
 use Mcp\Server\Subscription\PublishingEventDispatcher;
@@ -45,11 +47,13 @@ use Mcp\Tests\Unit\Server\Extension\ThingListHandler;
 use Mcp\Tests\Unit\Server\Extension\ThingListRequest;
 use Mcp\Tests\Unit\Server\Session\Fixture\RecordingSessionLock;
 use Mcp\Tests\Unit\Server\Session\Fixture\RecordingSessionStore;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Finder\Finder;
+use Symfony\Component\Uid\Uuid;
 
 final class BuilderTest extends TestCase
 {
@@ -222,6 +226,34 @@ final class BuilderTest extends TestCase
         $capabilities = $this->extractServerCapabilities($server);
 
         $this->assertTrue($capabilities->tools);
+    }
+
+    /** @return iterable<string, array{Builder, bool}> */
+    public static function provideSessionLifetimes(): iterable
+    {
+        yield 'implicit sessions survive idle time' => [Server::builder(), true];
+        yield 'setSession keeps the one-hour default' => [Server::builder()->setSession(), false];
+    }
+
+    #[DataProvider('provideSessionLifetimes')]
+    public function testSessionLifetime(Builder $builder, bool $survives): void
+    {
+        $store = $this->extractSessionStore($builder->build());
+        $id = Uuid::v4();
+        $records = new \ReflectionProperty(InMemorySessionStore::class, 'store');
+        $records->setValue($store, [$id->toRfc4122() => ['data' => '{}', 'timestamp' => time() - 7200]]);
+
+        $this->assertSame($survives, $store->exists($id));
+    }
+
+    private function extractSessionStore(Server $server): InMemorySessionStore
+    {
+        $protocol = (new \ReflectionProperty(Server::class, 'protocol'))->getValue($server);
+        $manager = (new \ReflectionProperty(Protocol::class, 'sessionManager'))->getValue($protocol);
+        $store = (new \ReflectionProperty(SessionManager::class, 'store'))->getValue($manager);
+        $this->assertInstanceOf(InMemorySessionStore::class, $store);
+
+        return $store;
     }
 
     #[TestDox('setSessionLock() returns the builder for fluent chaining')]
