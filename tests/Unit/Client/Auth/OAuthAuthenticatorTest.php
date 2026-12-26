@@ -32,6 +32,7 @@ use Mcp\Client\Exception\AuthorizationException;
 use Mcp\Client\Exception\AuthorizationPendingException;
 use Mcp\Client\Exception\OAuthErrorException;
 use Mcp\Client\Exception\RuntimeException;
+use Mcp\Tests\Unit\Server\Fiber\RecordingLogger;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,6 +43,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 final class OAuthAuthenticatorTest extends TestCase
 {
@@ -385,6 +388,44 @@ final class OAuthAuthenticatorTest extends TestCase
 
         $this->assertSame('', $authenticator->authenticate($elsewhere)->getHeaderLine('Authorization'));
         $this->assertSame('Bearer access-token-1', $authenticator->authenticate($this->request())->getHeaderLine('Authorization'));
+    }
+
+    #[TestDox('the first authorization server is not logged as a change')]
+    public function testDoesNotLogTheFirstAuthorizationServerAsAChange(): void
+    {
+        $server = new FakeOAuthServer();
+        $logger = new RecordingLogger();
+
+        $this->authenticator($server, logger: $logger)->handleChallenge($this->request(), $server->challenge());
+
+        $this->assertNotContains('Authorization server changed', $logger->messages);
+    }
+
+    #[TestDox('another authorization server is logged as a change and gets a new token')]
+    public function testLogsAnotherAuthorizationServerAsAChange(): void
+    {
+        $server = new FakeOAuthServer();
+        $handler = new class($server) implements AuthorizationHandlerInterface {
+            public function __construct(private readonly FakeOAuthServer $server)
+            {
+            }
+
+            public function authorize(string $authorizationUrl, string $redirectUri): array
+            {
+                return (new StubAuthorizationHandler($this->server, $this->server->authorizationServer))->authorize($authorizationUrl, $redirectUri);
+            }
+        };
+        $logger = new RecordingLogger();
+        $authenticator = $this->authenticator($server, $handler, logger: $logger);
+        $authenticator->handleChallenge($this->request(), $server->challenge());
+
+        $server->authorizationServer = 'https://new-auth.example.com';
+        $authenticator->handleChallenge($this->request(), $server->challenge());
+
+        $changes = array_keys($logger->messages, 'Authorization server changed', true);
+        $this->assertCount(1, $changes);
+        $this->assertSame(['from' => 'https://auth.example.com', 'to' => 'https://new-auth.example.com'], $logger->contexts[$changes[0]]);
+        $this->assertSame('Bearer access-token-2', $authenticator->authenticate($this->request())->getHeaderLine('Authorization'));
     }
 
     #[TestDox('a failed authorization for another resource does not make the token available to it')]
@@ -2657,6 +2698,7 @@ final class OAuthAuthenticatorTest extends TestCase
         ?AuthorizationHandlerInterface $handler = null,
         ?CredentialStorageInterface $storage = null,
         ?OAuth $configuration = null,
+        LoggerInterface $logger = new NullLogger(),
     ): OAuthAuthenticator {
         $factory = new Psr17Factory();
 
@@ -2667,6 +2709,7 @@ final class OAuthAuthenticatorTest extends TestCase
             new MetadataDiscovery($server, $factory),
             new ClientRegistrar($server, $factory, $factory),
             new TokenEndpoint($server, $factory, $factory),
+            $logger,
         );
     }
 
@@ -2754,7 +2797,7 @@ final class FakeOAuthServer implements ClientInterface
         private readonly ?array $resourceScopes = null,
         private readonly array $serverScopes = [],
         private readonly bool $insecureEndpoints = false,
-        private readonly string $authorizationServer = 'https://auth.example.com',
+        public string $authorizationServer = 'https://auth.example.com',
         private readonly bool $refreshTokens = false,
         private readonly bool $refuseOfflineAccess = false,
         private readonly ?string $codeError = null,
@@ -2808,8 +2851,9 @@ final class FakeOAuthServer implements ClientInterface
                 'scopes_supported' => $this->resourceScopes,
             ], static fn (mixed $value): bool => null !== $value)),
 
-            'https://auth.example.com/.well-known/oauth-authorization-server' => self::json([
-                'issuer' => 'https://auth.example.com',
+            'https://auth.example.com/.well-known/oauth-authorization-server',
+            'https://new-auth.example.com/.well-known/oauth-authorization-server' => self::json([
+                'issuer' => substr($url, 0, -\strlen('/.well-known/oauth-authorization-server')),
                 'authorization_endpoint' => null !== $this->authorizationEndpoint ? $this->authorizationEndpoint : ($this->hasAuthorizationEndpoint ? ($this->insecureEndpoints ? 'http' : 'https').'://auth.example.com/authorize' : null),
                 'token_endpoint' => ($this->insecureEndpoints ? 'http' : 'https').'://auth.example.com/token',
                 'registration_endpoint' => ($this->insecureEndpoints ? 'http' : 'https').'://auth.example.com/register',
