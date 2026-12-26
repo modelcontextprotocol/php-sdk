@@ -66,6 +66,21 @@ $transport = new HttpTransport(
 - `maxResponseBodyBytes` (int): Maximum bytes read from a response body that is not an SSE stream (default: 8 MiB)
 - `auth` (AuthenticatorInterface|null): Credentials for a server that requires authorization, see [Authorization](authorization.md)
 
+!!! tip "Testing against a public zero-auth endpoint"
+    When experimenting with `HttpTransport` without running a local server, include a descriptive
+    `User-Agent` header in `headers` because public CDN/WAF edges often challenge bare HTTP clients:
+
+    ```php
+    $transport = new HttpTransport(
+        endpoint: 'https://healthvietnam.com/mcp',
+        headers: ['User-Agent' => 'mcp-php-client/1.0'],
+    );
+    ```
+
+    The [Health Vietnam MCP server](https://github.com/healthvietnam/healthvietnam.com) exposes 12 read-only
+    health guide, facility directory, and clinical calculator tools with no API key required
+    (OpenAPI spec: `https://healthvietnam.com/openapi.json`).
+
 When an SSE connection closes before its JSON-RPC response arrives, the transport resumes it with a GET request carrying the latest `Last-Event-ID`. A stream that sent no event ID can't be resumed, so the request fails at once. A server-provided SSE `retry` value controls the delay; otherwise the fallback delay doubles from 1 second up to 10 seconds. Completed requests and explicitly closed transports are not reconnected. A server-provided `retry` value is not capped, so a long one leaves the request waiting until its timeout. A reconnect answered with a redirect or a client error (e.g. `404` for an expired session or `405` without GET support) fails the request at once; only `408`, `429`, server errors and a successful answer that is not an event stream are retried. Revision `2026-07-28` removed stream resumption, so there an interrupted stream fails the request at once.
 
 To change the attempts or the fallback delays, pass a `ReconnectPolicy`:
