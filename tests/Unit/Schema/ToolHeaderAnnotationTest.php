@@ -79,6 +79,11 @@ class ToolHeaderAnnotationTest extends TestCase
             'not a valid HTTP field name',
         ];
 
+        yield 'name with a trailing newline' => [
+            ['a' => ['type' => 'string', 'x-mcp-header' => "Region\n"]],
+            'not a valid HTTP field name',
+        ];
+
         yield 'name with a carriage return' => [
             ['a' => ['type' => 'string', 'x-mcp-header' => "X\rY"]],
             'not a valid HTTP field name',
