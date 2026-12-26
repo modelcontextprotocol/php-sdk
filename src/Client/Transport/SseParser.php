@@ -119,6 +119,16 @@ final class SseParser
      */
     private static function parse(string $event): array
     {
+        $dataOffset = match (true) {
+            str_starts_with($event, 'data: ') => \strlen('data: '),
+            str_starts_with($event, "event: message\ndata: ") => \strlen("event: message\ndata: "),
+            default => null,
+        };
+
+        if (null !== $dataOffset && false === strpos($event, "\r", $dataOffset) && false === strpos($event, "\n", $dataOffset)) {
+            return ['data' => substr($event, $dataOffset), 'id' => null, 'retry' => null];
+        }
+
         $dataLines = [];
         $id = null;
         $retry = null;
