@@ -307,19 +307,24 @@ class StreamableHttpTransport extends BaseTransport implements StatelessAwareTra
 
         // A JSON answer holds the response alone, so messages queued for the
         // session make it a stream that carries them ahead of the response.
-        $queued = array_column($this->getOutgoingMessages($this->sessionId), 'message');
+        $queued = $this->getOutgoingMessages($this->sessionId);
 
         if ([] === $queued) {
             $response = $this->responseFactory->createResponse(200)
                 ->withHeader('Content-Type', 'application/json')
                 ->withBody($this->streamFactory->createStream($jsonRpcResponse));
         } else {
-            $events = array_map(static fn (string $message): string => "event: message\ndata: {$message}\n\n", [...$queued, $jsonRpcResponse]);
+            $events = '';
+            foreach ($queued as $outgoing) {
+                $events .= "event: message\ndata: {$outgoing['message']}\n\n";
+            }
+            unset($queued, $outgoing);
+            $events .= "event: message\ndata: {$jsonRpcResponse}\n\n";
 
             $response = $this->responseFactory->createResponse(200)
                 ->withHeader('Content-Type', 'text/event-stream')
                 ->withHeader('Cache-Control', 'no-cache')
-                ->withBody($this->streamFactory->createStream(implode('', $events)));
+                ->withBody($this->streamFactory->createStream($events));
         }
 
         if ($this->sessionId && !$this->sessionless) {
