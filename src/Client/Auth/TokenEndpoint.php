@@ -56,7 +56,6 @@ final class TokenEndpoint
         ?string $privateKeyPem = null,
         string $signingAlgorithm = 'RS256',
     ): AccessToken {
-        $parameters['client_id'] = $client->clientId;
         $authorization = null;
 
         switch ($client->tokenEndpointAuthMethod) {
@@ -66,6 +65,7 @@ final class TokenEndpoint
                 break;
 
             case TokenEndpointAuthMethod::ClientSecretPost:
+                $parameters['client_id'] = $client->clientId;
                 $parameters['client_secret'] = (string) $client->clientSecret;
                 break;
 
@@ -74,11 +74,13 @@ final class TokenEndpoint
                     throw new AuthorizationException('The client registration uses private_key_jwt client authentication, but no private key was configured. Call OAuth::setPrivateKeyJwt().');
                 }
 
+                $parameters['client_id'] = $client->clientId;
                 $parameters['client_assertion_type'] = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
                 $parameters['client_assertion'] = $this->createClientAssertion($client->clientId, $metadata->issuer, $privateKeyPem, $signingAlgorithm);
                 break;
 
             case TokenEndpointAuthMethod::None:
+                $parameters['client_id'] = $client->clientId;
                 break;
         }
 
