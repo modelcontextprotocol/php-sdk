@@ -31,12 +31,14 @@ final class DiscoveryState
      * @param array<string, ResourceReference>         $resources
      * @param array<string, PromptReference>           $prompts
      * @param array<string, ResourceTemplateReference> $resourceTemplates
+     * @param array<string, list<string>>              $toolGroups        tool name to the groups scoping it
      */
     public function __construct(
         private readonly array $tools = [],
         private readonly array $resources = [],
         private readonly array $prompts = [],
         private readonly array $resourceTemplates = [],
+        private readonly array $toolGroups = [],
     ) {
     }
 
@@ -46,6 +48,14 @@ final class DiscoveryState
     public function getTools(): array
     {
         return $this->tools;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public function getToolGroups(): array
+    {
+        return $this->toolGroups;
     }
 
     /**

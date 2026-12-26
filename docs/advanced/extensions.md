@@ -91,6 +91,49 @@ the same method, `enableExtension()` throws a `LogicException`. Extensions bring
 notification handlers: add those with `Builder::addNotificationHandler()`. They
 [don't run on revision `2026-07-28`](custom-handlers.md#protocol-2026-07-28).
 
+## Groups (`io.modelcontextprotocol/groups`)
+
+The [groups extension][ext-groups] (a draft) lets a server bundle tools a model only needs for some tasks.
+A client lists the groups with `groups/list` and fetches one with `groups/get`, which returns the group's
+instructions and the complete definitions of its tools. Scoped tools leave `tools/list`, so the model starts
+with a smaller tool list and pulls a group in when the task calls for it.
+
+```php
+use Mcp\Server\Server;
+
+$server = Server::builder()
+    ->addGroup(
+        'billing',
+        description: 'Refund orders and send invoices.',
+        title: 'Billing',
+        instructions: 'Look the order up with `lookup_order` before refunding it.',
+    )
+    ->addTool($lookupOrder, 'lookup_order')
+    ->addTool($refundOrder, 'refund_order', groups: ['billing'])
+    ->addTool($sendInvoice, 'send_invoice', groups: ['billing'])
+    ->build();
+```
+
+`addGroup()` enables the extension. A tool discovered from attributes joins groups the same way, with
+`#[McpTool(groups: ['billing'])]`. A tool can belong to several groups. A group needs instructions or at least
+one tool, and a tool can only join a group declared with `addGroup()`: otherwise loading the elements throws
+a `ConfigurationException`. Group names are 1 to 64 lowercase letters, digits and hyphens.
+
+Scoping only changes what a client discovers:
+
+- `tools/list` leaves scoped tools out for a client that declared the extension in its capabilities, and
+  lists them as usual for any other client. The decision is made on every request, from the capabilities
+  that request carries. If a shared cache sits in front of the server, key it on those capabilities, or keep
+  `tools/list` private in your `CachePolicy`.
+- `tools/call` runs a scoped tool whether or not the client fetched its group. Protect a tool with
+  [authorization](../run/authorization.md), never by scoping it.
+- `groups/list` and `groups/get` carry the `ttlMs` and `cacheScope` of the [`CachePolicy`](../run/caching.md) set with
+  `Builder::setCachePolicy()`, under the method names `groups/list` and `groups/get`. By default they are not
+  cached.
+- `groups/get` for an unknown group answers `-32002`.
+
+Scoped prompts and resources, and nested groups, are not supported yet.
+
 ## MCP Apps (`io.modelcontextprotocol/ui`)
 
 The [MCP Apps extension][ext-apps] lets servers expose interactive HTML UIs as
@@ -206,3 +249,4 @@ working minimal view is included in
 [`examples/server/mcp-apps/weather-app.html`](https://github.com/modelcontextprotocol/php-sdk/blob/main/examples/server/mcp-apps/weather-app.html).
 
 [ext-apps]: https://github.com/modelcontextprotocol/ext-apps
+[ext-groups]: https://github.com/modelcontextprotocol/progressive-disclosure-wg/pull/19
